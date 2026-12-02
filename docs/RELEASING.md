@@ -67,19 +67,24 @@ pip install --index-url https://test.pypi.org/simple/ \
 2. Check the **shipped defaults** work: `examples-heal` must have *passed* on the commit you
    release, not been skipped. It heals `id-rename` with only the NVIDIA key set, so it uses the
    default provider and model. If the default model is down or retired, don't release: wait, or
-   change the default (that needs its own benchmark run). To check locally instead, from
-   `examples/` with `E2E_HEALER_LLM_PROVIDER` and `E2E_HEALER_LLM_MODEL` unset (in the shell and
-   in `examples/.env`, which settings read from the working directory):
+   change the default (that needs its own benchmark run). To check locally instead, run this from
+   `examples/`. Any endpoint or model override would test something else (`E2E_HEALER_LLM_*`,
+   and the legacy `E2E_HEALER_NVIDIA_MODEL` / `E2E_HEALER_NVIDIA_BASE_URL` too), so it runs in a
+   clean environment holding only the key and two operational flags. It also refuses to run if
+   `examples/.env` exists, because settings read `.env` from the working directory:
 
    ```bash
-   git apply scenarios/id-rename/change.patch
-   npx playwright test scenarios/id-rename --reporter=list > /tmp/id-rename.log 2>&1
-   E2E_HEALER_NVIDIA_API_KEY=... \
-   E2E_HEALER_WRITE_GLOBS="*.spec.ts,**/*.spec.ts,spec.ts,**/spec.ts" \
-   E2E_HEALER_PLAYWRIGHT_CMD="npx playwright test --reporter=list" \
-   uv run e2e-healer scenarios/id-rename/spec.ts --log /tmp/id-rename.log \
-     --diff scenarios/id-rename/change.patch --dry-run; echo "exit=$?"
-   git apply --reverse scenarios/id-rename/change.patch
+   if [ -e .env ]; then echo "move examples/.env aside first"; else
+     git apply scenarios/id-rename/change.patch
+     npx playwright test scenarios/id-rename --reporter=list > /tmp/id-rename.log 2>&1
+     env -i PATH="$PATH" HOME="$HOME" \
+       E2E_HEALER_NVIDIA_API_KEY=... \
+       E2E_HEALER_WRITE_GLOBS="*.spec.ts,**/*.spec.ts,spec.ts,**/spec.ts" \
+       E2E_HEALER_PLAYWRIGHT_CMD="npx playwright test --reporter=list" \
+       uv run e2e-healer scenarios/id-rename/spec.ts --log /tmp/id-rename.log \
+         --diff scenarios/id-rename/change.patch --dry-run; echo "exit=$?"
+     git apply --reverse scenarios/id-rename/change.patch
+   fi
    ```
 
    `exit=0` means the test was repaired with the defaults; anything else blocks the release.
