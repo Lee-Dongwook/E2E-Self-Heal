@@ -72,8 +72,10 @@ line-length = 100
 extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
-# An explicit list, so a ruff upgrade can't change what CI enforces. Rule families are adopted
-# one step at a time; CONTRIBUTING.md ("Lint rules") has the plan and what is left out, and why.
+# An explicit list, so a change to ruff's default set can't change what CI enforces. Family
+# prefixes still pick up rules ruff newly stabilizes in them; ruff is locked in uv.lock, so those
+# surface only on a ruff bump's own PR. Families are adopted in steps: CONTRIBUTING.md ("Lint
+# rules") has the plan and what is left out, and why.
 select = [
     "E4", "E7", "E9", "F",  # ruff's defaults before 0.17
     "I",  # import sorting

@@ -158,9 +158,12 @@ Run `make help` to see every available task. Handy ones:
 
 ### Lint rules
 
-`[tool.ruff.lint] select` in `pyproject.toml` is an explicit list, so a ruff upgrade never
-changes what CI enforces (#450). Families are added in small steps (#455), each fixing its
-existing violations in the same PR:
+`[tool.ruff.lint] select` in `pyproject.toml` is an explicit list, so a change to ruff's
+default rule set never changes what CI enforces (#450). A family prefix such as `FURB` still
+includes rules ruff newly stabilizes in that family. Ruff is locked in `uv.lock`, so those only
+arrive with a ruff version bump, and that PR's `check` job shows them; fix them there, or add
+the new rule to `extend-ignore` with a comment saying why. Families are added in small steps
+(#455), each fixing its existing violations in the same PR:
 
 | Step | Families | Status |
 | --- | --- | --- |

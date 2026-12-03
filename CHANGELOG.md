@@ -87,8 +87,9 @@ All notable changes to this project are documented here. The format is based on
   now a deliberate change.
 - **More lint rules, adopted in steps** (#455). Import sorting (`I`) and 17 rule families with
   few or no violations are enforced; the rest of the plan, and the families left out and why, is
-  in CONTRIBUTING.md ("Lint rules"). The rule list stays explicit, so a ruff upgrade still can't
-  change what CI enforces.
+  in CONTRIBUTING.md ("Lint rules"). The rule list stays explicit, so a change to ruff's default
+  set still can't change what CI enforces; new rules ruff stabilizes in a selected family show up
+  only on the ruff bump's own PR, since ruff is locked.
 
 ### Fixed
 - **A timed-out action's reason reaches the model, and only the first failure is parsed**
