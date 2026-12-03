@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from scripts.check_safety_baseline import baseline_problems, main
 from app.safety_benchmark import (
     ActualOutcome,
     ExpectedOutcome,
@@ -14,6 +13,7 @@ from app.safety_benchmark import (
     build_report,
     discover_safety_scenarios,
 )
+from scripts.check_safety_baseline import baseline_problems, main
 
 CORPUS = Path("examples/scenarios")
 

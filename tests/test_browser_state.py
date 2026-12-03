@@ -1,7 +1,6 @@
 """End-to-end coverage for Playwright browser-state capture and replay."""
 
 from datetime import datetime, timezone
-
 from typing import Any
 
 import pytest

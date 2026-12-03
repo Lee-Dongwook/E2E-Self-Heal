@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from app.shadow.config import MissPolicy
-from app.shadow.match_options import MatchOptions
 from app.shadow.injector import MockInjector
+from app.shadow.match_options import MatchOptions
 from app.shadow.matcher import SnapshotMatcher
 from app.shadow.schemas import CapturedRequest, CapturedResponse, NetworkSnapshot
 

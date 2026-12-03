@@ -14,8 +14,8 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.registry import SelectorKind, classify_selector_kind
-from app.schemas import PatchInstruction
 from app.sandbox import assert_read_allowed, assert_write_allowed, workspace_root
+from app.schemas import PatchInstruction
 from app.shadow.redaction import redact_text
 from app.utils.files import atomic_write
 

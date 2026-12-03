@@ -1,14 +1,14 @@
 """Matching engine to resolve incoming requests against captured network snapshots."""
 
-from collections import defaultdict
 import json
 import threading
 import urllib.parse
+from collections import defaultdict
 from typing import Any
 
 from app.shadow.match_options import MatchOptions
-from app.shadow.scoring import MatchScorer
 from app.shadow.schemas import CapturedRequest, CapturedResponse, NetworkSnapshot
+from app.shadow.scoring import MatchScorer
 
 
 class NoMatchError(Exception):

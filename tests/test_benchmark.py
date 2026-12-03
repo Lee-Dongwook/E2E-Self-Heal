@@ -4,10 +4,10 @@ import pytest
 from pydantic import ValidationError
 
 from app.benchmark import (
-    BenchmarkScenario,
     BenchmarkResult,
-    _count_prompt_tokens,
+    BenchmarkScenario,
     _benchmark_scenario,
+    _count_prompt_tokens,
     _line_containing,
     _tokenizer,
     example_scenarios,

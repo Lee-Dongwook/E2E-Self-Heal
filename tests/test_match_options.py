@@ -10,8 +10,8 @@ import pytest
 from app.shadow.match_options import MatchOptions
 from app.shadow.matcher import NoMatchError, SnapshotMatcher
 from app.shadow.normalizer import RequestNormalizer
-from app.shadow.scoring import MatchScorer
 from app.shadow.schemas import CapturedRequest, CapturedResponse, NetworkSnapshot
+from app.shadow.scoring import MatchScorer
 
 
 def _snapshot(request: CapturedRequest, body: str) -> NetworkSnapshot:

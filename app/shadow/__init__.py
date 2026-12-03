@@ -4,11 +4,11 @@ Provides workspaces, snapshots, matching, and playwright mock injection.
 """
 
 from app.shadow.browser_state import capture_browser_state, to_playwright_storage_state
-
 from app.shadow.config import CleanupPolicy, MissPolicy, ShadowConfig
 from app.shadow.content_addressed_snapshot_store import ContentAddressedSnapshotStore
-from app.shadow.injector import MockInjector
+from app.shadow.har_parser import HarTraceParser, InvalidHarFileError
 from app.shadow.in_memory_snapshot_store import InMemorySnapshotStore
+from app.shadow.injector import MockInjector
 from app.shadow.interfaces import (
     IMockInjector,
     IShadowRuntime,
@@ -43,7 +43,6 @@ from app.shadow.trace_parser import (
     PlaywrightTraceParser,
     TraceParseError,
 )
-from app.shadow.har_parser import HarTraceParser, InvalidHarFileError
 from app.shadow.workspace import ShadowWorkspace
 
 __all__ = [

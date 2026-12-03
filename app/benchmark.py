@@ -8,7 +8,6 @@ import tiktoken
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.config import settings
-
 from app.preprocess.diff_ast_analyzer import analyze_diff
 from app.preprocess.jsx_chunker import CodeChunk, chunk_for_line
 from app.prompts.diagnoser import SYSTEM_PROMPT, build_user_prompt

@@ -362,7 +362,7 @@ def _masked_selector_line(text: str) -> str | None:
         return text
 
     masked = text
-    for start, end in reversed(sorted(spans)):
+    for start, end in sorted(spans, reverse=True):
         masked = masked[:start] + "<selector>" + masked[end:]
     return masked
 

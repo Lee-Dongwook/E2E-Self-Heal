@@ -85,6 +85,10 @@ All notable changes to this project are documented here. The format is based on
   Markdown is excluded from formatting. Ruff 0.17 widened its defaults and began formatting code
   blocks in Markdown, so a ruff upgrade alone failed CI on unchanged code. Adopting new rules is
   now a deliberate change.
+- **More lint rules, adopted in steps** (#455). Import sorting (`I`) and 17 rule families with
+  few or no violations are enforced; the rest of the plan, and the families left out and why, is
+  in CONTRIBUTING.md ("Lint rules"). The rule list stays explicit, so a ruff upgrade still can't
+  change what CI enforces.
 
 ### Fixed
 - **A timed-out action's reason reaches the model, and only the first failure is parsed**

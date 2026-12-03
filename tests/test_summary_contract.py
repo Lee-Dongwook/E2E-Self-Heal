@@ -8,12 +8,12 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas import (
+    SCHEMA_VERSION,
     AstLockRejection,
     CandidateEvidence,
+    EvidenceBundle,
     RefusalReason,
     RefusalReport,
-    EvidenceBundle,
-    SCHEMA_VERSION,
     RepairSummary,
     ReviewReport,
     SuiteSummary,

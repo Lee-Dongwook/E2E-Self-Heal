@@ -2,9 +2,9 @@
 
 from typing import Protocol, cast
 
+import structlog
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-import structlog
 
 from app.config import settings
 from app.evidence import add_loop_event

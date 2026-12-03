@@ -16,7 +16,6 @@ from app.shadow import (
 from app.shadow.runtime import run_shadow
 from app.shadow.snapshot_store import SnapshotStore
 
-
 REPOSITORY_ROOT = Path(__file__).parents[1]
 EXAMPLES_DIR = REPOSITORY_ROOT / "examples"
 PLAYWRIGHT = EXAMPLES_DIR / "node_modules" / ".bin" / "playwright"

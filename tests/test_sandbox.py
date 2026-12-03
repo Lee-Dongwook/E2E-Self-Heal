@@ -7,9 +7,9 @@ from app.sandbox import (
     SandboxViolation,
     assert_auto_discovered_target,
     assert_command_allowed,
+    assert_patch_boundary_allowed,
     assert_read_allowed,
     assert_write_allowed,
-    assert_patch_boundary_allowed,
 )
 from app.utils.files import atomic_write
 

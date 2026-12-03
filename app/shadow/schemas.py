@@ -2,7 +2,6 @@
 
 import re
 from ipaddress import ip_address
-
 from typing import Annotated, Any, Literal, Self, TypeAlias
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -97,7 +96,7 @@ class CookieSnapshot(BaseModel):
         if value != value.strip() or any(char in value for char in "/?#@"):
             raise ValueError("cookie domain must be a hostname or IP address")
 
-        candidate = value[1:] if value.startswith(".") else value
+        candidate = value.removeprefix(".")
         if not candidate or candidate.startswith(".") or candidate.endswith("."):
             raise ValueError("cookie domain must contain a valid host")
 

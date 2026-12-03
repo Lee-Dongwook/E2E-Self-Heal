@@ -10,7 +10,6 @@ import pytest
 
 from app.shadow.trace_parser import InvalidTraceArchiveError, PlaywrightTraceParser
 
-
 # --- fixtures / helpers ------------------------------------------------------
 
 

@@ -1,6 +1,5 @@
 from pathlib import Path
 
-
 REPOSITORY_ROOT = Path(__file__).parents[1]
 ACTION_FILE = REPOSITORY_ROOT / "action.yml"
 CONSUMER_FIXTURE = REPOSITORY_ROOT / "ci" / "action-consumer"

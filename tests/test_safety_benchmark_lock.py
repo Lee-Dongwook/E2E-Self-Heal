@@ -16,9 +16,9 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from app.cli import app
 import app.cli as cli
 import app.safety_benchmark as safety_benchmark
+from app.cli import app
 from app.safety_benchmark import CheckoutLockError, benchmark_lock_path, checkout_lock
 
 _HOLD = textwrap.dedent(
