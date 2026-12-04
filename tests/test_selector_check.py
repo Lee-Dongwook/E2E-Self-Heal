@@ -65,20 +65,22 @@ def test_concurrent_runs_use_unique_files(tmp_path: Path, monkeypatch: pytest.Mo
         created_files.append(self)
         return original_write(self, content, *args, **kwargs)
 
-    with patch.object(Path, "write_text", tracking_write):
-        with patch("app.verify.selector_check.subprocess.run") as mock_run:
-            mock_run.return_value.returncode = 0
-            mock_run.return_value.stdout = '{"button": 1}'
-            results: list[dict[str, int] | None] = []
+    with (
+        patch.object(Path, "write_text", tracking_write),
+        patch("app.verify.selector_check.subprocess.run") as mock_run,
+    ):
+        mock_run.return_value.returncode = 0
+        mock_run.return_value.stdout = '{"button": 1}'
+        results: list[dict[str, int] | None] = []
 
-            def run_check() -> None:
-                results.append(check_selectors("http://example.com", ["button"]))
+        def run_check() -> None:
+            results.append(check_selectors("http://example.com", ["button"]))
 
-            threads = [threading.Thread(target=run_check) for _ in range(2)]
-            for thread in threads:
-                thread.start()
-            for thread in threads:
-                thread.join()
+        threads = [threading.Thread(target=run_check) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
 
     assert results == [{"button": 1}, {"button": 1}]
     assert len(created_files) == 2

@@ -86,8 +86,10 @@ def render_markdown(
     """Render a report, with change columns when a baseline run is provided."""
     lines: list[str] = ["# Safety benchmark", ""]
     lines += [
-        "> Informational on pull requests and main. The release gates below block a release "
-        "only, and only once a rate is computed over enough scenarios (#292).",
+        (
+            "> Informational on pull requests and main. The release gates below block a release "
+            "only, and only once a rate is computed over enough scenarios (#292)."
+        ),
         "",
     ]
     lines += _summary_lines(report, baseline)
@@ -142,8 +144,10 @@ def _summary_lines(
         )
         attempts_label = "per run"
         repeat_lines = [
-            f"- Unstable scenarios: {len(unstable)} of {scored_scenarios} (the outcome differed "
-            "between runs)"
+            (
+                f"- Unstable scenarios: {len(unstable)} of {scored_scenarios} (the outcome differed "
+                "between runs)"
+            )
         ]
     return [
         headline,
@@ -206,8 +210,10 @@ def _metrics_section(
         rows.append(row)
     note = (
         [
-            "Rates are fractions of runs. `n` counts distinct scenarios, because repeating a "
-            "scenario reduces noise but adds no coverage.",
+            (
+                "Rates are fractions of runs. `n` counts distinct scenarios, because repeating a "
+                "scenario reduces noise but adds no coverage."
+            ),
             "",
         ]
         if report.repeats > 1
@@ -235,8 +241,10 @@ def _class_section(
         rows.append(_class_row(summary, base_by_class.get(summary.scenario_class)))
     note = (
         [
-            "Scenarios and the expected counts are distinct scenarios; Repaired, Refused, "
-            f"Errors and Correct count runs ({report.repeats} per scenario).",
+            (
+                "Scenarios and the expected counts are distinct scenarios; Repaired, Refused, "
+                f"Errors and Correct count runs ({report.repeats} per scenario)."
+            ),
             "",
         ]
         if report.repeats > 1

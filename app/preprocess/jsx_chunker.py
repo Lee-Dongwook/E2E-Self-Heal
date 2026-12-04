@@ -65,9 +65,9 @@ def _chunk_for_line_tree_sitter(source: str, line: int, margin: int) -> CodeChun
         nonlocal best
         start_row = node.start_point[0]
         end_row = node.end_point[0]
-        if start_row <= target_row <= end_row and node.type in _JSX_NODE_TYPES:
-            if best is None or _line_span(node) < _line_span(best):
-                best = node
+        is_candidate = start_row <= target_row <= end_row and node.type in _JSX_NODE_TYPES
+        if is_candidate and (best is None or _line_span(node) < _line_span(best)):
+            best = node
         for child in node.children:
             if child.start_point[0] <= target_row <= child.end_point[0]:
                 walk(child)

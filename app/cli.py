@@ -879,9 +879,9 @@ def init(
     test_files = []
     for pattern in test_patterns:
         for path in Path(".").rglob(pattern.split("/")[-1]):
-            if "node_modules" not in path.parts and ".git" not in path.parts:
-                if path.match(pattern):
-                    test_files.append(path)
+            parts = path.parts
+            if "node_modules" not in parts and ".git" not in parts and path.match(pattern):
+                test_files.append(path)
     test_files = list(set(test_files))
     test_count = len(test_files)
 
@@ -995,10 +995,9 @@ def init(
                 f"[yellow]Workflow file already exists at {WORKFLOW_TARGET_PATH}. Use --force to overwrite.[/yellow]"
             )
             raise typer.Exit(code=1)
-        else:
-            try:
-                WORKFLOW_TARGET_PATH.parent.mkdir(parents=True, exist_ok=True)
-                yaml_template = """name: E2E repair review gate
+        try:
+            WORKFLOW_TARGET_PATH.parent.mkdir(parents=True, exist_ok=True)
+            yaml_template = """name: E2E repair review gate
 
 on:
   pull_request:
@@ -1039,16 +1038,16 @@ jobs:
             playwright.log
           if-no-files-found: ignore
 """
-                # Pin the Action to the release this CLI came from: a hardcoded tag goes stale
-                # and sends new users to an old engine.
-                action_ref = f"v{package_version('ai-driven-e2e')}"
-                WORKFLOW_TARGET_PATH.write_text(yaml_template.replace("__ACTION_REF__", action_ref))
-                console.print(
-                    f"[green]Successfully scaffolded starter workflow at {WORKFLOW_TARGET_PATH}![/green]"
-                )
-            except Exception as e:
-                console.print(f"[red]Failed to write workflow file: {escape(str(e))}[/red]")
-                raise typer.Exit(code=1)
+            # Pin the Action to the release this CLI came from: a hardcoded tag goes stale
+            # and sends new users to an old engine.
+            action_ref = f"v{package_version('ai-driven-e2e')}"
+            WORKFLOW_TARGET_PATH.write_text(yaml_template.replace("__ACTION_REF__", action_ref))
+            console.print(
+                f"[green]Successfully scaffolded starter workflow at {WORKFLOW_TARGET_PATH}![/green]"
+            )
+        except Exception as e:
+            console.print(f"[red]Failed to write workflow file: {escape(str(e))}[/red]")
+            raise typer.Exit(code=1)
 
     raise typer.Exit(code=exit_code)
 

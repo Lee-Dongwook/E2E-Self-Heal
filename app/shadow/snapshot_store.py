@@ -1,5 +1,6 @@
 """Persistent storage layer for Shadow Runtime snapshots."""
 
+import contextlib
 import hashlib
 import json
 import os
@@ -77,10 +78,8 @@ class SnapshotStore(ISnapshotStore):
                 os.fsync(f.fileno())
             os.replace(tmp_name, path)
         except BaseException:
-            try:
+            with contextlib.suppress(FileNotFoundError):
                 os.unlink(tmp_name)
-            except FileNotFoundError:
-                pass
             raise
 
     def save_snapshot(self, snapshot_id: str, data: Any) -> None:

@@ -1,6 +1,6 @@
 """Validation tests for non-HTTP Shadow snapshot scopes."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from math import inf, nan
 
 import pytest
@@ -102,7 +102,7 @@ def test_cookie_snapshot_requires_secure_for_same_site_none() -> None:
 
 def test_clock_snapshot_requires_aware_time_and_valid_timezone() -> None:
     snapshot = ClockSnapshot(
-        fixed_at=datetime(2026, 7, 28, tzinfo=timezone.utc),
+        fixed_at=datetime(2026, 7, 28, tzinfo=UTC),
         timezone_id="Asia/Seoul",
     )
     assert snapshot.fixed_at.tzinfo is not None
@@ -111,7 +111,7 @@ def test_clock_snapshot_requires_aware_time_and_valid_timezone() -> None:
         ClockSnapshot(fixed_at=datetime(2026, 7, 28), timezone_id="Asia/Seoul")  # noqa: DTZ001 - naive on purpose
     with pytest.raises(ValidationError):
         ClockSnapshot(
-            fixed_at=datetime(2026, 7, 28, tzinfo=timezone.utc),
+            fixed_at=datetime(2026, 7, 28, tzinfo=UTC),
             timezone_id="Not/A_Timezone",
         )
 

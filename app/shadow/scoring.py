@@ -1,5 +1,6 @@
 """Scoring engine to compute similarity between incoming and captured network requests."""
 
+import contextlib
 from dataclasses import dataclass
 from ipaddress import ip_address
 from typing import Any
@@ -127,10 +128,8 @@ class MatchScorer:
         if not parsed.scheme or host is None:
             return None
         if host is not None:
-            try:
+            with contextlib.suppress(ValueError):
                 host = ip_address(host).compressed
-            except ValueError:
-                pass
         default_ports = {"http": 80, "https": 443}
         scheme = parsed.scheme.lower()
         effective_port = port if port is not None else default_ports.get(scheme)

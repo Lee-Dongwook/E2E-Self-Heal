@@ -85,8 +85,10 @@ All notable changes to this project are documented here. The format is based on
   Markdown is excluded from formatting. Ruff 0.17 widened its defaults and began formatting code
   blocks in Markdown, so a ruff upgrade alone failed CI on unchanged code. Adopting new rules is
   now a deliberate change.
-- **More lint rules, adopted in steps** (#455). Import sorting (`I`) and 17 rule families with
-  few or no violations are enforced; the rest of the plan, and the families left out and why, is
+- **More lint rules, adopted in steps** (#455). Import sorting (`I`), 17 rule families with few
+  or no violations, and then `UP`, `SIM`, `RET` and `ISC` are enforced (`UP042` and `UP040` stay
+  off: they would change enum `str()` output and a JSON schema). The rest of the plan, and the
+  families left out and why, is
   in CONTRIBUTING.md ("Lint rules"). The rule list stays explicit, so a change to ruff's default
   set still can't change what CI enforces; new rules ruff stabilizes in a selected family show up
   only on the ruff bump's own PR, since ruff is locked.

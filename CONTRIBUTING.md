@@ -168,12 +168,13 @@ the new rule to `extend-ignore` with a comment saying why. Families are added in
 | Step | Families | Status |
 | --- | --- | --- |
 | 1 | `I` (import sorting), plus every family with no or a handful of violations: `ASYNC`, `C4`, `DTZ`, `EXE`, `FA`, `FLY`, `FURB`, `G`, `INT`, `LOG`, `PGH`, `PIE`, `PLE`, `PYI`, `T10`, `W`, `YTT` | done |
-| 2 | `UP`, `SIM`, `RET`, `ISC`, `PERF`: mostly mechanical | next |
-| 3 | `B`, `BLE`, `RUF`, `PLW`, `PLC`: each hit needs a judgment; a deliberate broad `except` (fail-closed logging, for example) gets a `noqa` saying why | after |
+| 2 | `UP`, `SIM`, `RET`, `ISC`: mostly mechanical. `UP042` and `UP040` are ignored because they change behaviour (enum `str()` output, the snapshot JSON schema); see `extend-ignore` | done |
+| 3 | `B`, `BLE`, `RUF`, `PLW`, `PLC`: each hit needs a judgment; a deliberate broad `except` (fail-closed logging, for example) gets a `noqa` saying why | next |
 
 Left out on purpose: `S` (about 1,800 hits, almost all `assert` in tests and `subprocess` calls
 the sandbox already governs), `TRY` and `PLR` (style and complexity limits, about 180 each), `TC`
-(moving imports under `TYPE_CHECKING` conflicts with the imports-at-top rule), and `PT`, `PTH`,
+(moving imports under `TYPE_CHECKING` conflicts with the imports-at-top rule), `PERF` (its only
+hits are `append` loops that read better than the comprehensions it asks for), and `PT`, `PTH`,
 `N` (style). Adding one later is its own PR. `product/api` has its own ruff config, which
 already uses ruff's current defaults.
 
