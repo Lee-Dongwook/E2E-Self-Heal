@@ -108,7 +108,7 @@ def test_clock_snapshot_requires_aware_time_and_valid_timezone() -> None:
     assert snapshot.fixed_at.tzinfo is not None
 
     with pytest.raises(ValidationError):
-        ClockSnapshot(fixed_at=datetime(2026, 7, 28), timezone_id="Asia/Seoul")
+        ClockSnapshot(fixed_at=datetime(2026, 7, 28), timezone_id="Asia/Seoul")  # noqa: DTZ001 - naive on purpose
     with pytest.raises(ValidationError):
         ClockSnapshot(
             fixed_at=datetime(2026, 7, 28, tzinfo=timezone.utc),

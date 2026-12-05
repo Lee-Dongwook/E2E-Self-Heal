@@ -72,9 +72,17 @@ line-length = 100
 extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
-# Ruff's defaults before 0.17. Pinned so a ruff upgrade can't change what CI enforces; widening
-# the rule set is its own change.
-select = ["E4", "E7", "E9", "F"]
+# An explicit list, so a change to ruff's default set can't change what CI enforces. Family
+# prefixes still pick up rules ruff newly stabilizes in them; ruff is locked in uv.lock, so those
+# surface only on a ruff bump's own PR. Families are adopted in steps: CONTRIBUTING.md ("Lint
+# rules") has the plan and what is left out, and why.
+select = [
+    "E4", "E7", "E9", "F",  # ruff's defaults before 0.17
+    "I",  # import sorting
+    # Families with no or a handful of violations, adopted whole to keep it that way.
+    "ASYNC", "C4", "DTZ", "EXE", "FA", "FLY", "FURB", "G", "INT", "LOG", "PGH", "PIE", "PLE",
+    "PYI", "T10", "W", "YTT",
+]
 
 [tool.pyright]
 pythonVersion = "3.13"

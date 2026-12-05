@@ -19,9 +19,9 @@ from app.shadow import (
     ShadowSnapshot,
     ShadowWorkspace,
 )
-from app.shadow.runtime import SHADOW_PLACEHOLDER_MESSAGE, _build_run_result, run_shadow
 from app.shadow.context import ShadowContext
 from app.shadow.replay_bridge import create_shadow_test_artifacts
+from app.shadow.runtime import SHADOW_PLACEHOLDER_MESSAGE, _build_run_result, run_shadow
 from app.shadow.snapshot_store import SnapshotStore
 
 

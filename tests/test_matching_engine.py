@@ -1,9 +1,10 @@
-import pytest
 from concurrent.futures import ThreadPoolExecutor
 
-from app.shadow.scoring import MatchScorer, ScoringWeights
-from app.shadow.matcher import SnapshotMatcher, NoMatchError
+import pytest
+
+from app.shadow.matcher import NoMatchError, SnapshotMatcher
 from app.shadow.schemas import CapturedRequest, CapturedResponse, NetworkSnapshot
+from app.shadow.scoring import MatchScorer, ScoringWeights
 
 
 def test_matching_engine_identical():

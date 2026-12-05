@@ -1,6 +1,7 @@
-import pytest
 from datetime import UTC, datetime
 from pathlib import Path
+
+import pytest
 
 import app.cli as cli_module
 from app.config import settings

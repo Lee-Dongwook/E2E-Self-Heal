@@ -49,7 +49,7 @@ def first_failure(raw_log: str) -> str:
     first = _ERROR_RE.search(raw_log)
     if first is None:
         return raw_log
-    headers_before = [m for m in _HEADER_RE.finditer(raw_log, 0, first.start())]
+    headers_before = list(_HEADER_RE.finditer(raw_log, 0, first.start()))
     start = headers_before[-1].start() if headers_before else first.start(1)
     ends = [
         match.start()

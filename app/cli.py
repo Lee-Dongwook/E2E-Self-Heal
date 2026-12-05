@@ -46,6 +46,7 @@ from app.safety_benchmark import (
     ActualOutcome,
     CheckoutLockError,
     GateStatus,
+    SafetyScenarioResult,
     ScenarioRestoreError,
     ScenarioSandboxError,
     assert_scenarios_writable,
@@ -53,7 +54,6 @@ from app.safety_benchmark import (
     discover_safety_scenarios,
     execute_prepared_scenario,
     execute_safety_scenario,
-    SafetyScenarioResult,
     run_safety_benchmark,
 )
 from app.safety_parallel import ParallelSetupError, run_parallel_safety_benchmark
@@ -68,9 +68,9 @@ from app.sandbox import (
 from app.schemas import (
     HealResult,
     PatchInstruction,
-    RepairSummary,
     RefusalReason,
     RefusalReport,
+    RepairSummary,
     ReviewFinding,
     ReviewReport,
     SelectorHint,
@@ -885,7 +885,7 @@ def init(
     test_files = list(set(test_files))
     test_count = len(test_files)
 
-    test_dirs = list(set(f.parent for f in test_files))
+    test_dirs = list({f.parent for f in test_files})
     test_dir_str = ", ".join(str(d) for d in test_dirs) if test_dirs else "Not found"
 
     llm_provider = settings.llm_provider

@@ -1,12 +1,11 @@
 import subprocess
 import sys
+from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
 import app.healing_history as history_module
-from datetime import UTC, datetime
-from pathlib import Path
-
 from app.config import settings
 from app.healing_history import (
     HealingHistoryRecord,

@@ -20,8 +20,8 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_EXCEPTION, Future, ProcessPoolExecutor, wait
 from dataclasses import dataclass
-from pathlib import Path
 from multiprocessing.queues import Queue
+from pathlib import Path
 from typing import Any
 
 import structlog
@@ -33,11 +33,11 @@ from app.safety_benchmark import (
     SafetyBenchmarkReport,
     SafetyScenario,
     SafetyScenarioResult,
+    ScenarioExecutor,
     _git,
     _result,
     build_report,
     discover_safety_scenarios,
-    ScenarioExecutor,
     execute_prepared_scenario,
 )
 

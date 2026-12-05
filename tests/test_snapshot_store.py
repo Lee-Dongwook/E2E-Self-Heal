@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+import app.shadow.snapshot_store as snapshot_store_module
 from app.shadow.config import ShadowConfig
 from app.shadow.content_addressed_snapshot_store import ContentAddressedSnapshotStore
 from app.shadow.in_memory_snapshot_store import InMemorySnapshotStore
@@ -16,7 +17,6 @@ from app.shadow.snapshot_store import (
     SnapshotStoreError,
 )
 from app.shadow.workspace import ShadowWorkspace
-import app.shadow.snapshot_store as snapshot_store_module
 
 
 def _snapshot(snapshot_id: str, extra: dict | None = None) -> dict:

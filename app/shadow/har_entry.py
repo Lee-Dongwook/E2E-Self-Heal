@@ -176,7 +176,7 @@ def started_at_from_har(entry: dict) -> float | None:
     if not isinstance(started, str) or not started:
         return None
     try:
-        parsed = datetime.fromisoformat(started.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(started)  # accepts a trailing "Z" since Python 3.11
         if parsed.tzinfo is None:
             return None
         return parsed.timestamp()

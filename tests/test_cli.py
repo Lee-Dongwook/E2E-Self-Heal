@@ -5,14 +5,16 @@ from importlib.metadata import version as package_version
 from pathlib import Path
 from typing import NoReturn
 from unittest.mock import patch
+
 import pytest
 from typer.testing import CliRunner
+
 import app.cli as cli_module
 from app.cli import app
 from app.config import settings
 from app.healing_history import load_history
 from app.sandbox import SandboxViolation
-from app.schemas import RefusalReason, SCHEMA_VERSION, RepairSummary, SuiteSummary
+from app.schemas import SCHEMA_VERSION, RefusalReason, RepairSummary, SuiteSummary
 from app.state import AgentState
 from app.utils.files import atomic_write
 

@@ -9,8 +9,8 @@ import json
 
 import pytest
 
-from app.shadow.scoring import MatchScorer, ScoringWeights
 from app.shadow.schemas import CapturedRequest
+from app.shadow.scoring import MatchScorer, ScoringWeights
 
 WEIGHTS = ScoringWeights()
 FULL_SCORE = WEIGHTS.exact_url_bonus + WEIGHTS.query_max + WEIGHTS.headers_max + WEIGHTS.body_max

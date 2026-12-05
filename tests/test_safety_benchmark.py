@@ -6,7 +6,6 @@ import pytest
 import app.graph as graph_module
 import app.runner as runner_module
 from app.config import settings
-from app.schemas import RefusalReason
 from app.safety_benchmark import (
     GATE_MIN_SAMPLE,
     ActualOutcome,
@@ -28,6 +27,7 @@ from app.safety_benchmark import (
     execute_safety_scenario,
     run_safety_benchmark,
 )
+from app.schemas import RefusalReason
 
 
 def _scenario(
