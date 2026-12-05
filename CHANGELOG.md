@@ -88,7 +88,8 @@ All notable changes to this project are documented here. The format is based on
 - **More lint rules** (#455). Import sorting (`I`), 17 rule families with few or no
   violations, then `UP`, `SIM`, `RET` and `ISC`, and then `B`, `BLE`, `RUF`, `PLW` and `PLC` are
   enforced. `UP042` and `UP040` stay off because they would change enum `str()` output and a
-  JSON schema. A deliberate broad `except` now says why in a `noqa`. The families left out, and
+  JSON schema. A deliberate broad `except` logs its traceback, or says in a `noqa` why it
+  can't. The families left out, and
   why, are in CONTRIBUTING.md ("Lint rules"). The rule list stays explicit, so a change to
   ruff's default set still can't change what CI enforces; new rules ruff stabilizes in a
   selected family show up only on the ruff bump's own PR, since ruff is locked.

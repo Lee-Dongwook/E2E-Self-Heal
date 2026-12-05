@@ -169,7 +169,7 @@ the new rule to `extend-ignore` with a comment saying why. Families were added i
 | --- | --- | --- |
 | 1 | `I` (import sorting), plus every family with no or a handful of violations: `ASYNC`, `C4`, `DTZ`, `EXE`, `FA`, `FLY`, `FURB`, `G`, `INT`, `LOG`, `PGH`, `PIE`, `PLE`, `PYI`, `T10`, `W`, `YTT` | done |
 | 2 | `UP`, `SIM`, `RET`, `ISC`: mostly mechanical. `UP042` and `UP040` are ignored because they change behaviour (enum `str()` output, the snapshot JSON schema); see `extend-ignore` | done |
-| 3 | `B`, `BLE`, `RUF`, `PLW`, `PLC`: each hit judged. A deliberate broad `except` (best-effort restore or history, fail-closed logging, a parser fallback) carries a `noqa` saying why. `PLC0415` has no exemptions: every import is at the top of its file | done |
+| 3 | `B`, `BLE`, `RUF`, `PLW`, `PLC`: each hit judged. A deliberate broad `except` (best-effort restore or history, a parser fallback) logs its traceback; one that can't (fail-closed logging, `doctor`, `init`'s report-and-exit, the benchmark scoring a crash as `ERROR`) carries a `noqa` saying why. `PLC0415` has no exemptions: every import is at the top of its file | done |
 
 Left out on purpose, so adding one later is its own PR: `S` (about 1,800 hits, almost all
 `assert` in tests and `subprocess` calls the sandbox already governs), `TRY` and `PLR` (style

@@ -39,8 +39,8 @@ def chunk_for_line(source: str, line: int | None, margin: int = 1) -> CodeChunk:
 
     try:
         chunk = _chunk_for_line_tree_sitter(source, line, margin)
-    except Exception as exc:  # noqa: BLE001 - any parser failure falls back to the whole file
-        logger.warning("jsx_chunk_tree_sitter_failed_falling_back", error=str(exc))
+    except Exception as exc:  # any parser failure falls back to the whole file
+        logger.warning("jsx_chunk_tree_sitter_failed_falling_back", error=str(exc), exc_info=True)
         return _whole_file_chunk(source)
     return chunk or _whole_file_chunk(source)
 

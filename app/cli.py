@@ -206,8 +206,8 @@ def _restore_original_file(path: Path, original_code: str) -> None:
     try:
         if path.read_text() != original_code:
             atomic_write(path, original_code)
-    except Exception as exc:  # noqa: BLE001 - restoring is best effort; the run's outcome stands
-        logger.error("restore_original_failed", test_script_path=str(path), error=str(exc))
+    except Exception as exc:  # restoring is best effort; the run's outcome stands
+        logger.exception("restore_original_failed", test_script_path=str(path), error=str(exc))
 
 
 def _heal_file(
@@ -288,11 +288,12 @@ def _heal_file(
                 try:
                     if append_record(record):
                         logger.info("healing_recorded", test_script_path=summary.test_script_path)
-                except Exception as exc:  # noqa: BLE001 - history is best effort, never fails a run
+                except Exception as exc:  # history is best effort, never fails a run
                     logger.warning(
                         "healing_record_not_saved",
                         test_script_path=summary.test_script_path,
                         error=str(exc),
+                        exc_info=True,
                     )
         logger.info(
             "repair_run_finished",

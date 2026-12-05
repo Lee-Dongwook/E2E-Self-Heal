@@ -423,8 +423,8 @@ def analyze_diff(git_diff: str) -> list[DomDiff]:
         diffs = _analyze_diff_tree_sitter(git_diff)
         logger.debug("diff_analyzed_tree_sitter", dom_changes=len(diffs))
         return diffs
-    except Exception as exc:  # noqa: BLE001 - any parser failure falls back to regex
-        logger.warning("tree_sitter_diff_failed_falling_back", error=str(exc))
+    except Exception as exc:  # any parser failure falls back to regex
+        logger.warning("tree_sitter_diff_failed_falling_back", error=str(exc), exc_info=True)
     diffs = _analyze_diff_regex(git_diff)
     logger.debug("diff_analyzed_regex", dom_changes=len(diffs))
     return diffs
