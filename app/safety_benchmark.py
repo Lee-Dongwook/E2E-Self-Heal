@@ -18,6 +18,14 @@ from typing import cast
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
+import app.graph as graph_module
+import app.runner as runner_module
+from app.config import settings
+from app.preprocess.ambiguous_target import ambiguous_replacements
+from app.preprocess.aria_snapshot import read_failure_snapshot_with_source
+from app.preprocess.diff_ast_analyzer import analyze_diff
+from app.preprocess.error_log_parser import parse_error_log
+from app.preprocess.selector_diff_check import untouched_failing_selector
 from app.sandbox import SandboxViolation, assert_command_allowed, assert_write_allowed
 from app.schemas import RefusalReason
 from app.state import AgentState
@@ -298,21 +306,11 @@ def _result(
 
 def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
     """Run one already-broken scenario through the repair graph, restoring its test file."""
-    # Imported on use, not at the top: report and baseline consumers import this module and
-    # would otherwise load the whole graph (about 1.2 s), and tests patch these at their source.
-    from app.config import settings  # noqa: PLC0415
-    from app.graph import build_graph  # noqa: PLC0415
-    from app.preprocess.ambiguous_target import ambiguous_replacements  # noqa: PLC0415
-    from app.preprocess.aria_snapshot import read_failure_snapshot_with_source  # noqa: PLC0415
-    from app.preprocess.diff_ast_analyzer import analyze_diff  # noqa: PLC0415
-    from app.preprocess.error_log_parser import parse_error_log  # noqa: PLC0415
-    from app.preprocess.selector_diff_check import untouched_failing_selector  # noqa: PLC0415
-    from app.runner import run_playwright  # noqa: PLC0415
-
     started = time.monotonic()
     original = scenario.test_path.read_text()
     try:
-        passed, raw_log = run_playwright(str(scenario.test_path))
+        # Module-qualified calls, so a test that patches `app.runner`/`app.graph` reaches them.
+        passed, raw_log = runner_module.run_playwright(str(scenario.test_path))
         if passed:
             raise RuntimeError(
                 "scenario passed before healing; prepare its mutation before benchmarking"
@@ -346,7 +344,7 @@ def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
             "loop_count": 0,
             "is_success": False,
         }
-        final_state = cast(AgentState, build_graph().invoke(initial_state))
+        final_state = cast(AgentState, graph_module.build_graph().invoke(initial_state))
         reason = final_state.get("refusal_reason")
         candidates = final_state.get("evidence_candidates", [])
         proposed = [c for c in candidates if c.get("instructions")]
