@@ -162,21 +162,21 @@ Run `make help` to see every available task. Handy ones:
 default rule set never changes what CI enforces (#450). A family prefix such as `FURB` still
 includes rules ruff newly stabilizes in that family. Ruff is locked in `uv.lock`, so those only
 arrive with a ruff version bump, and that PR's `check` job shows them; fix them there, or add
-the new rule to `extend-ignore` with a comment saying why. Families are added in small steps
+the new rule to `extend-ignore` with a comment saying why. Families were added in small steps
 (#455), each fixing its existing violations in the same PR:
 
 | Step | Families | Status |
 | --- | --- | --- |
 | 1 | `I` (import sorting), plus every family with no or a handful of violations: `ASYNC`, `C4`, `DTZ`, `EXE`, `FA`, `FLY`, `FURB`, `G`, `INT`, `LOG`, `PGH`, `PIE`, `PLE`, `PYI`, `T10`, `W`, `YTT` | done |
 | 2 | `UP`, `SIM`, `RET`, `ISC`: mostly mechanical. `UP042` and `UP040` are ignored because they change behaviour (enum `str()` output, the snapshot JSON schema); see `extend-ignore` | done |
-| 3 | `B`, `BLE`, `RUF`, `PLW`, `PLC`: each hit needs a judgment; a deliberate broad `except` (fail-closed logging, for example) gets a `noqa` saying why | next |
+| 3 | `B`, `BLE`, `RUF`, `PLW`, `PLC`: each hit judged. A deliberate broad `except` (best-effort restore or history, a parser fallback) logs its traceback; one that can't (fail-closed logging, `doctor`, `init`'s report-and-exit, the benchmark scoring a crash as `ERROR`) carries a `noqa` saying why. `PLC0415` has no exemptions: every import is at the top of its file | done |
 
-Left out on purpose: `S` (about 1,800 hits, almost all `assert` in tests and `subprocess` calls
-the sandbox already governs), `TRY` and `PLR` (style and complexity limits, about 180 each), `TC`
-(moving imports under `TYPE_CHECKING` conflicts with the imports-at-top rule), `PERF` (its only
-hits are `append` loops that read better than the comprehensions it asks for), and `PT`, `PTH`,
-`N` (style). Adding one later is its own PR. `product/api` has its own ruff config, which
-already uses ruff's current defaults.
+Left out on purpose, so adding one later is its own PR: `S` (about 1,800 hits, almost all
+`assert` in tests and `subprocess` calls the sandbox already governs), `TRY` and `PLR` (style
+and complexity limits, about 180 each), `TC` (moving imports under `TYPE_CHECKING` conflicts
+with the imports-at-top rule), `PERF` (its only hits are `append` loops that read better than
+the comprehensions it asks for), and `PT`, `PTH`, `N` (style). `product/api` has its own ruff
+config, which already uses ruff's current defaults.
 
 ---
 

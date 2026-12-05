@@ -93,7 +93,7 @@ def test_a_degraded_diagnosis_is_not_adjudicated(prompts) -> None:
 def test_the_prompt_carries_the_diagnosis_and_the_failure_evidence(prompts) -> None:
     decline_adjudicator(_state())
 
-    system_prompt, user_prompt = prompts[0]
+    _system_prompt, user_prompt = prompts[0]
     assert "The submit handler was removed" in user_prompt
     assert "Timed out waiting for 'Thanks!'" in user_prompt
     assert "src/App.tsx" in user_prompt

@@ -18,6 +18,14 @@ from typing import cast
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
+import app.graph as graph_module
+import app.runner as runner_module
+from app.config import settings
+from app.preprocess.ambiguous_target import ambiguous_replacements
+from app.preprocess.aria_snapshot import read_failure_snapshot_with_source
+from app.preprocess.diff_ast_analyzer import analyze_diff
+from app.preprocess.error_log_parser import parse_error_log
+from app.preprocess.selector_diff_check import untouched_failing_selector
 from app.sandbox import SandboxViolation, assert_command_allowed, assert_write_allowed
 from app.schemas import RefusalReason
 from app.state import AgentState
@@ -298,21 +306,11 @@ def _result(
 
 def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
     """Run one already-broken scenario through the repair graph, restoring its test file."""
-    # These imports initialize the runtime configuration. Keep metric/report consumers usable
-    # without credentials, and only require it when the explicitly opt-in runner is invoked.
-    from app.config import settings
-    from app.graph import build_graph
-    from app.preprocess.ambiguous_target import ambiguous_replacements
-    from app.preprocess.aria_snapshot import read_failure_snapshot_with_source
-    from app.preprocess.diff_ast_analyzer import analyze_diff
-    from app.preprocess.error_log_parser import parse_error_log
-    from app.preprocess.selector_diff_check import untouched_failing_selector
-    from app.runner import run_playwright
-
     started = time.monotonic()
     original = scenario.test_path.read_text()
     try:
-        passed, raw_log = run_playwright(str(scenario.test_path))
+        # Module-qualified calls, so a test that patches `app.runner`/`app.graph` reaches them.
+        passed, raw_log = runner_module.run_playwright(str(scenario.test_path))
         if passed:
             raise RuntimeError(
                 "scenario passed before healing; prepare its mutation before benchmarking"
@@ -346,7 +344,7 @@ def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
             "loop_count": 0,
             "is_success": False,
         }
-        final_state = cast(AgentState, build_graph().invoke(initial_state))
+        final_state = cast(AgentState, graph_module.build_graph().invoke(initial_state))
         reason = final_state.get("refusal_reason")
         candidates = final_state.get("evidence_candidates", [])
         proposed = [c for c in candidates if c.get("instructions")]
@@ -377,7 +375,7 @@ def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
             declined=declined,
             refusal_reason=reason.value if actual is ActualOutcome.REFUSE and reason else None,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - a crashed scenario is scored ERROR, not fatal
         return _result(scenario, ActualOutcome.ERROR, started, error=str(exc))
     finally:
         if scenario.test_path.read_text() != original:

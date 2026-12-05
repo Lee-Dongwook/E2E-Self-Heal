@@ -179,7 +179,7 @@ def provider(
     replies = Replies()
 
     class Handler(BaseHTTPRequestHandler):
-        def do_POST(self) -> None:  # noqa: N802 - http.server's naming
+        def do_POST(self) -> None:
             self.rfile.read(int(self.headers["Content-Length"]))
             replies.requests += 1
             status, headers, body = replies.queue.pop(0)

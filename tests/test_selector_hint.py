@@ -4,10 +4,11 @@ import json
 from unittest.mock import patch
 
 import pytest
+from pydantic import ValidationError
 from typer.testing import CliRunner
 
 from app.cli import app
-from app.schemas import SelectorHint
+from app.schemas import RepairSummary, SelectorHint
 
 
 @pytest.fixture
@@ -24,8 +25,6 @@ def mock_heal_dependencies(monkeypatch, tmp_path):
         patch("app.cli.analyze_diff", return_value=[]),
         patch("app.cli._heal_file") as mock_heal,
     ):
-        from app.schemas import RepairSummary
-
         mock_heal.return_value = RepairSummary(
             test_script_path=str(test_file),
             is_success=True,
@@ -85,8 +84,8 @@ def test_selector_hint_model_validation():
     assert valid.confidence == 0.8
 
     # Use pyright: ignore to allow an invalid literal to reach runtime validation
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         SelectorHint(type="invalid_type", value="x", original="y")  # pyright: ignore[reportArgumentType]
 
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         SelectorHint(type="css", value="x", original="y", confidence=1.5)

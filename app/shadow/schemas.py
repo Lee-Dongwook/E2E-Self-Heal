@@ -115,7 +115,7 @@ class CookieSnapshot(BaseModel):
                 or re.fullmatch(r"[A-Za-z0-9-]+", label) is None
                 for label in labels
             ):
-                raise ValueError("cookie domain must contain a valid host")
+                raise ValueError("cookie domain must contain a valid host") from None
         return value.lower()
 
     @field_validator("path")

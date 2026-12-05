@@ -29,6 +29,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 from typer.core import TyperGroup
 
+from app.benchmark import run_example_benchmark
 from app.config import settings
 from app.evidence import build_evidence_bundle, build_unavailable_evidence, mark_final_suite_failure
 from app.graph import build_graph, build_review_graph
@@ -205,8 +206,8 @@ def _restore_original_file(path: Path, original_code: str) -> None:
     try:
         if path.read_text() != original_code:
             atomic_write(path, original_code)
-    except Exception as exc:
-        logger.error("restore_original_failed", test_script_path=str(path), error=str(exc))
+    except Exception as exc:  # restoring is best effort; the run's outcome stands
+        logger.exception("restore_original_failed", test_script_path=str(path), error=str(exc))
 
 
 def _heal_file(
@@ -287,11 +288,12 @@ def _heal_file(
                 try:
                     if append_record(record):
                         logger.info("healing_recorded", test_script_path=summary.test_script_path)
-                except Exception as exc:
+                except Exception as exc:  # history is best effort, never fails a run
                     logger.warning(
                         "healing_record_not_saved",
                         test_script_path=summary.test_script_path,
                         error=str(exc),
+                        exc_info=True,
                     )
         logger.info(
             "repair_run_finished",
@@ -464,7 +466,6 @@ def _render_findings(report: ReviewReport) -> None:
 def benchmark() -> None:
     """Compare full-file and semantic-context prompt tokens for shipped examples."""
     configure_logging(settings.log_level)
-    from app.benchmark import run_example_benchmark
 
     results = run_example_benchmark()
     table = Table(title="Diagnoser prompt token benchmark (cl100k_base estimate)")
@@ -550,9 +551,9 @@ def heal(
                     value=parsed_hint.value,
                     original=parsed_hint.original,
                 )
-            except Exception as e:
+            except ValueError as e:  # pydantic's ValidationError, malformed JSON included
                 console.print(f"[red]Invalid --selector-hint JSON:[/red] {escape(str(e))}")
-                raise typer.Exit(code=2)
+                raise typer.Exit(code=2) from None
 
         diff_text = _read_diff(diff_file, diff_base)
         dom_diff_context = [d.model_dump() for d in analyze_diff(diff_text)]
@@ -900,7 +901,7 @@ def init(
             pkg_data = json.loads(pkg_json.read_text(encoding="utf-8"))
             deps = {**pkg_data.get("dependencies", {}), **pkg_data.get("devDependencies", {})}
             pw_installed = "playwright" in deps or "@playwright/test" in deps
-        except Exception:
+        except Exception:  # noqa: BLE001 - doctor reports what it can read and never crashes
             pass
 
     table = Table(show_header=False, box=None, padding=(0, 2))
@@ -1045,9 +1046,9 @@ jobs:
             console.print(
                 f"[green]Successfully scaffolded starter workflow at {WORKFLOW_TARGET_PATH}![/green]"
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - any failure is reported and exits 1
             console.print(f"[red]Failed to write workflow file: {escape(str(e))}[/red]")
-            raise typer.Exit(code=1)
+            raise typer.Exit(code=1) from None
 
     raise typer.Exit(code=exit_code)
 

@@ -129,7 +129,7 @@ def test_the_report_is_published_even_when_the_benchmark_step_fails(job: dict[st
 def test_worker_logs_are_published_only_after_they_were_redacted(job: dict[str, Any]) -> None:
     # An artifact is not covered by GitHub's secret masking, so the logs must fail closed: a
     # redaction step that errors halfway leaves raw files, which must never be uploaded.
-    (redact,) = [step for step in job["steps"] if step.get("id") == "redact"]
+    (_redact,) = [step for step in job["steps"] if step.get("id") == "redact"]
     logs = _uploads(job)["safety-worker-logs"]
 
     assert "steps.redact.outcome == 'success'" in logs["if"]

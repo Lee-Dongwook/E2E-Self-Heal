@@ -88,7 +88,7 @@ class _RedactingStreamHandler(logging.StreamHandler):
     failure while emitting (a broken stream, a formatter bug) would print them unredacted.
     """
 
-    def handleError(self, record: logging.LogRecord) -> None:  # noqa: N802 - stdlib's name
+    def handleError(self, record: logging.LogRecord) -> None:
         if logging.raiseExceptions:
             sys.stderr.write(
                 f"--- logging error in {record.name} (record withheld: it may hold secrets) ---\n"

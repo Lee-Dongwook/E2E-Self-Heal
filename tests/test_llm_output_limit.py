@@ -43,7 +43,7 @@ def fake_chat() -> Iterator[FakeChat]:
     chat = FakeChat(needs_tokens=0)
 
     class Handler(BaseHTTPRequestHandler):
-        def do_POST(self) -> None:  # noqa: N802 - http.server's naming
+        def do_POST(self) -> None:
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             budget = request.get("max_completion_tokens") or request.get("max_tokens")
             chat.budgets.append(budget)
@@ -173,7 +173,7 @@ class _Incomplete:
     status = "incomplete"
     output_text = ""
 
-    class incomplete_details:  # noqa: N801 - mirrors the SDK attribute
+    class incomplete_details:
         reason = "max_output_tokens"
 
 

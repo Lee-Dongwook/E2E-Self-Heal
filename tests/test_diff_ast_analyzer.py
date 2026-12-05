@@ -239,8 +239,12 @@ rename to new.tsx
         assert all(d.previous.get("tag") == "button" for d in diffs)
 
     def test_regex_fallback_line_tracking(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Line tracking must hold when tree-sitter is unavailable (regex backend)."""
-        monkeypatch.setattr(analyzer_module, "_HAS_TREE_SITTER", False)
+        """Line tracking must hold when the tree-sitter parse fails (regex backend)."""
+
+        def parser_crash(_git_diff: str) -> list[object]:
+            raise RuntimeError("tree-sitter parse failed")
+
+        monkeypatch.setattr(analyzer_module, "_analyze_diff_tree_sitter", parser_crash)
         diff = """diff --git a/test.tsx b/test.tsx
 --- a/test.tsx
 +++ b/test.tsx

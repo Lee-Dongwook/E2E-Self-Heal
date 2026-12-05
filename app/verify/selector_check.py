@@ -76,6 +76,7 @@ def _run_helper(url: str, selectors: list[str]) -> dict[str, int]:
             capture_output=True,
             text=True,
             timeout=90,
+            check=False,
         )
     finally:
         # Only our own helper; missing_ok covers a concurrent unlink.

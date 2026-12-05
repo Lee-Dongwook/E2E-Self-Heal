@@ -165,13 +165,18 @@ def test_every_runnable_checked_in_scenario_matches_the_demo_app_in_some_state()
             check=True,
         ).stdout.strip()
         forward = subprocess.run(
-            ["git", "apply", "--check", patch], cwd=toplevel, capture_output=True, text=True
+            ["git", "apply", "--check", patch],
+            cwd=toplevel,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         reverse = subprocess.run(
             ["git", "apply", "--check", "--reverse", patch],
             cwd=toplevel,
             capture_output=True,
             text=True,
+            check=False,
         )
         assert forward.returncode == 0 or reverse.returncode == 0, (
             f"{scenario.name}: change.patch matches the demo app in neither state: "

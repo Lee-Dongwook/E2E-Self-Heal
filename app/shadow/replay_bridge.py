@@ -90,7 +90,7 @@ class ShadowReplayBridge:
         bridge = self
 
         class ReplayHandler(BaseHTTPRequestHandler):
-            def do_POST(self) -> None:  # noqa: N802
+            def do_POST(self) -> None:
                 if not self._is_authorized():
                     self._send_json(403, {"error": "forbidden"})
                     return

@@ -92,11 +92,11 @@ class MockInjector(IMockInjector):
             try:
                 loop = asyncio.get_running_loop()
                 return loop.create_task(self.page_or_context.route(pattern, handle_request_async))
-            except RuntimeError:
+            except RuntimeError as exc:
                 raise RuntimeError(
                     "Cannot register async route on Playwright page/context without a running event loop. "
                     "Ensure this is called from within an active async event loop."
-                )
+                ) from exc
         else:
             self.page_or_context.route(pattern, handle_request_sync)
             return None

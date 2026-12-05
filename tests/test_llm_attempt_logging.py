@@ -12,7 +12,7 @@ import threading
 from collections.abc import Iterator
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 import pytest
 import structlog
@@ -52,7 +52,7 @@ def provider(monkeypatch: pytest.MonkeyPatch) -> Iterator[Replies]:
     replies = Replies()
 
     class Handler(BaseHTTPRequestHandler):
-        def do_POST(self) -> None:  # noqa: N802 - http.server's naming
+        def do_POST(self) -> None:
             self.rfile.read(int(self.headers["Content-Length"]))
             status, body = replies.queue.pop(0)
             payload = body.encode()
@@ -182,7 +182,9 @@ class _ParsedBodyOnly(Exception):
 
     status_code = 400
     response = None
-    body = {"error": {"message": "bad key", "api_key": _UNCONFIGURED[0]}}
+    body: ClassVar[dict[str, object]] = {
+        "error": {"message": "bad key", "api_key": _UNCONFIGURED[0]}
+    }
 
 
 def test_a_parsed_body_is_redacted_by_key_too(
@@ -198,7 +200,7 @@ def test_a_parsed_body_is_redacted_by_key_too(
             return "The button id changed."
 
     # lru_cache gives the stub the cache_clear the fixture's teardown calls.
-    monkeypatch.setattr(llm, "_get_client", lru_cache(maxsize=1)(lambda: Client()))
+    monkeypatch.setattr(llm, "_get_client", lru_cache(maxsize=1)(Client))
 
     llm.generate_diagnosis("system", "user")
 

@@ -83,6 +83,7 @@ select = [
     "ASYNC", "C4", "DTZ", "EXE", "FA", "FLY", "FURB", "G", "INT", "LOG", "PGH", "PIE", "PLE",
     "PYI", "T10", "W", "YTT",
     "UP", "SIM", "RET", "ISC",  # step 2: mostly mechanical
+    "B", "BLE", "RUF", "PLW", "PLC",  # step 3: each violation was judged
 ]
 extend-ignore = [
     # Turning `(str, Enum)` into `StrEnum` changes `str()` and f-strings (`RefusalReason.X`
@@ -92,6 +93,13 @@ extend-ignore = [
     # to the snapshot JSON schema.
     "UP040",
 ]
+# `›` is Playwright's reporter separator, `×` a deliberate multiplication sign in reports, and
+# the full-width parentheses are CJK README text the release-pin script matches.
+allowed-confusables = ["›", "×", "（", "）"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Typer declares CLI parameters as `param: T = typer.Option(...)`; the call runs once at import.
+extend-immutable-calls = ["typer.Argument", "typer.Option"]
 
 [tool.pyright]
 pythonVersion = "3.13"
