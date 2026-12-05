@@ -94,6 +94,10 @@ All notable changes to this project are documented here. The format is based on
   only on the ruff bump's own PR, since ruff is locked.
 
 ### Fixed
+- **Pull requests get reviewers again.** GitHub began blocking `pull_request_target` in public
+  repositories by default on 2026-12-02, so the reviewer-assignment workflow failed before it
+  started. A `CODEOWNERS` file replaces it: GitHub requests the maintainers' review itself, with
+  no privileged workflow.
 - **A timed-out action's reason reaches the model, and only the first failure is parsed**
   (#458). Playwright prints `TimeoutError: …` for a timed-out action, which the Error Log
   Parser didn't recognize, so the most common failure reached the model with only its call log.
