@@ -105,9 +105,8 @@ def test_separate_worktrees_of_one_repository_can_run_at_once(
 
     with checkout_lock(worktree / "scenarios"):
         pass
-    with pytest.raises(CheckoutLockError):
-        with checkout_lock(checkout / "scenarios"):
-            pass
+    with pytest.raises(CheckoutLockError), checkout_lock(checkout / "scenarios"):
+        pass
 
 
 def test_the_lock_never_shows_in_git_status(checkout: Path) -> None:

@@ -148,8 +148,10 @@ def _no_stack(header: str) -> str:
         (TWO_FAILURES, _TIMEOUT),
         (
             _SECOND + _FIRST,
-            "Error: locator.click: Error: strict mode violation: getByRole('button') resolved "
-            "to 2 elements:\ncall log: getByRole('button')",
+            (
+                "Error: locator.click: Error: strict mode violation: getByRole('button') resolved "
+                "to 2 elements:\ncall log: getByRole('button')"
+            ),
         ),
         # No `at …` line: the location comes from this failure's header, not the next one's.
         *[

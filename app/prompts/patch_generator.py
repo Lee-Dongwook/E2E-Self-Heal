@@ -2,10 +2,10 @@
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Mapping, TypedDict
+from typing import Literal, TypedDict
 
 FrameworkName = Literal["react", "vue", "svelte", "generic"]
 

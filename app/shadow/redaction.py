@@ -11,8 +11,10 @@ with the built-in credential patterns, callers can name secrets they want replac
 import json
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, Match, cast
+from re import Match
+from typing import cast
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
 from app.config import settings

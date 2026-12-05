@@ -3,7 +3,8 @@
 import logging
 import re
 import sys
-from typing import Any, MutableMapping, TextIO, cast
+from collections.abc import MutableMapping
+from typing import Any, TextIO, cast
 
 import structlog
 

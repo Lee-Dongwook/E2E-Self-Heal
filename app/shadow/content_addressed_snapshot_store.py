@@ -18,6 +18,7 @@ points at it, and a read re-hashes the loaded content, so altered JSON under the
 old hash is rejected.
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -78,10 +79,8 @@ class ContentAddressedSnapshotStore(ISnapshotStore):
                 os.fsync(f.fileno())
             os.replace(tmp_name, path)
         except BaseException:
-            try:
+            with contextlib.suppress(FileNotFoundError):
                 os.unlink(tmp_name)
-            except FileNotFoundError:
-                pass
             raise
 
     @staticmethod

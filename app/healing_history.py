@@ -3,11 +3,12 @@
 import os
 import re
 import sys
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Iterator, Literal
+from typing import Literal
 
 import structlog
 from pydantic import BaseModel, Field

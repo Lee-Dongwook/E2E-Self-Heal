@@ -1,6 +1,6 @@
 """End-to-end coverage for Playwright browser-state capture and replay."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -99,9 +99,7 @@ def test_cookie_capture_round_trips_playwright_field_names() -> None:
 def test_empty_or_schema_only_state_does_not_seed_playwright() -> None:
     assert to_playwright_storage_state([]) is None
     assert (
-        to_playwright_storage_state(
-            [ClockSnapshot(fixed_at=datetime(2026, 7, 28, tzinfo=timezone.utc))]
-        )
+        to_playwright_storage_state([ClockSnapshot(fixed_at=datetime(2026, 7, 28, tzinfo=UTC))])
         is None
     )
 

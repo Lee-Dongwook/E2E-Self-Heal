@@ -385,10 +385,7 @@ def _analyze(git_diff: str, extract: Extractor) -> list[DomDiff]:
                     current_file = path
             elif line.startswith("+++ "):
                 path = _strip_timestamp(line[4:].strip()).removeprefix("b/")
-                if path != "/dev/null":
-                    current_file = path
-                else:
-                    current_file = pending_minus
+                current_file = path if path != "/dev/null" else pending_minus
             elif line.startswith("rename to "):
                 process_file()
                 current_file = line[10:].strip()

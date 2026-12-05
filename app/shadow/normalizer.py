@@ -57,8 +57,7 @@ class RequestNormalizer:
             return str(val)
         val = UUID_RE.sub("<UUID>", val)
         val = ISO_TIMESTAMP_RE.sub("<TIMESTAMP>", val)
-        val = EPOCH_TIMESTAMP_RE.sub("<TIMESTAMP>", val)
-        return val
+        return EPOCH_TIMESTAMP_RE.sub("<TIMESTAMP>", val)
 
     def normalize_url(self, url: str) -> tuple[str, dict[str, list[str]]]:
         """Normalize URL path and query parameters."""
@@ -114,7 +113,7 @@ class RequestNormalizer:
                 else:
                     new_dict[k] = self._normalize_json_node(v)
             return new_dict
-        elif isinstance(node, list):
+        if isinstance(node, list):
             items = [self._normalize_json_node(item) for item in node]
             if self.options.order_insensitive_arrays:
                 # Canonicalize element order so a reordered array still compares
@@ -123,7 +122,6 @@ class RequestNormalizer:
                     items, key=lambda item: json.dumps(item, sort_keys=True, default=str)
                 )
             return items
-        elif isinstance(node, str):
+        if isinstance(node, str):
             return self.normalize_value(node)
-        else:
-            return node
+        return node

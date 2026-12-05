@@ -10,6 +10,7 @@ Completions are given explicit token headroom (``settings.llm_max_tokens``) beca
 models, such as some NVIDIA NIM models, spend part of it on reasoning content before the answer.
 """
 
+import contextlib
 import json
 import os
 from contextvars import ContextVar
@@ -568,10 +569,8 @@ def _excerpt(text: str) -> str:
     the finished string. Then the free-text patterns run, and only then is the text cut: a
     secret split at the cut would no longer match, and its first half would be logged.
     """
-    try:
+    with contextlib.suppress(ValueError):  # not JSON: free-text redaction below still applies
         text = json.dumps(redact_value(json.loads(text)), ensure_ascii=False)
-    except ValueError:
-        pass  # not JSON: free-text redaction below still applies
     flat = " ".join(redact_text(text).split())
     if len(flat) <= _BODY_EXCERPT_CHARS:
         return flat

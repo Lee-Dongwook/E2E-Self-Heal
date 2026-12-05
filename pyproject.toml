@@ -82,6 +82,15 @@ select = [
     # Families with no or a handful of violations, adopted whole to keep it that way.
     "ASYNC", "C4", "DTZ", "EXE", "FA", "FLY", "FURB", "G", "INT", "LOG", "PGH", "PIE", "PLE",
     "PYI", "T10", "W", "YTT",
+    "UP", "SIM", "RET", "ISC",  # step 2: mostly mechanical
+]
+extend-ignore = [
+    # Turning `(str, Enum)` into `StrEnum` changes `str()` and f-strings (`RefusalReason.X`
+    # becomes `x`), which log lines and messages print.
+    "UP042",
+    # A PEP 695 `type` alias is a named type to pydantic: `StateSnapshot` would add a definition
+    # to the snapshot JSON schema.
+    "UP040",
 ]
 
 [tool.pyright]

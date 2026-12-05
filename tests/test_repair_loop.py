@@ -65,7 +65,9 @@ def test_loop_heals_on_first_rerun(monkeypatch, tmp_path):
     monkeypatch.setattr(patch_node, "generate_patch", lambda s, u: _patch_output())
     # Pass once the file on disk contains the fixed selector.
     monkeypatch.setattr(
-        runner_node, "run_playwright", lambda path: ("#new" in open(path).read(), "Error: Timeout")
+        runner_node,
+        "run_playwright",
+        lambda path: ("#new" in pathlib.Path(path).read_text(), "Error: Timeout"),
     )
 
     state = _initial_state()
@@ -264,7 +266,7 @@ def test_failed_memory_candidate_falls_back_to_llm_without_spending_a_loop(monke
     monkeypatch.setattr(
         runner_node,
         "run_playwright",
-        lambda path: ("#memory" not in open(path).read(), "Error: still failing"),
+        lambda path: ("#memory" not in pathlib.Path(path).read_text(), "Error: still failing"),
     )
     state = _initial_state()
     state["test_script_path"] = str(spec)

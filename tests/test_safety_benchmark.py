@@ -702,9 +702,8 @@ def test_patch_is_applied_inside_the_context_and_restored_after(
 def test_patch_is_restored_even_when_the_scenario_raises(
     repo_scenario: SafetyScenario, tmp_path: Path
 ) -> None:
-    with pytest.raises(RuntimeError, match="boom"):
-        with applied_scenario_patch(repo_scenario):
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError, match="boom"), applied_scenario_patch(repo_scenario):
+        raise RuntimeError("boom")
 
     assert (tmp_path / "app.txt").read_text() == "old\n"
 
@@ -729,9 +728,11 @@ def test_an_app_that_matches_neither_state_fails_loudly(
 ) -> None:
     (tmp_path / "app.txt").write_text("drifted\n")
 
-    with pytest.raises(ScenarioPatchError, match="neither applies cleanly nor is already"):
-        with applied_scenario_patch(repo_scenario):
-            pytest.fail("the scenario body must not run on an app that does not match")
+    with (
+        pytest.raises(ScenarioPatchError, match="neither applies cleanly nor is already"),
+        applied_scenario_patch(repo_scenario),
+    ):
+        pytest.fail("the scenario body must not run on an app that does not match")
 
     assert (tmp_path / "app.txt").read_text() == "drifted\n"
 
