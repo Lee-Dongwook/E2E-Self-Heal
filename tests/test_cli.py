@@ -52,7 +52,7 @@ def mock_graph_success(monkeypatch):
                 atomic_write(Path(state["test_script_path"]), state["current_code"])
             return state
 
-    monkeypatch.setattr(cli_module, "build_graph", lambda: MockGraph())
+    monkeypatch.setattr(cli_module, "build_graph", MockGraph)
 
 
 @pytest.fixture
@@ -68,7 +68,7 @@ def mock_graph_failure(monkeypatch: pytest.MonkeyPatch) -> None:
                 atomic_write(Path(state["test_script_path"]), state["current_code"])
             return state
 
-    monkeypatch.setattr(cli_module, "build_graph", lambda: MockGraph())
+    monkeypatch.setattr(cli_module, "build_graph", MockGraph)
 
 
 @pytest.fixture
@@ -81,7 +81,7 @@ def mock_graph_crash_after_write(monkeypatch: pytest.MonkeyPatch) -> None:
                 atomic_write(Path(state["test_script_path"]), candidate)
             raise OSError("probe: post-write failure")
 
-    monkeypatch.setattr(cli_module, "build_graph", lambda: MockGraph())
+    monkeypatch.setattr(cli_module, "build_graph", MockGraph)
 
 
 @pytest.fixture
@@ -103,7 +103,7 @@ def mock_review_graph(monkeypatch):
             }
             return state
 
-    monkeypatch.setattr(cli_module, "build_review_graph", lambda: MockGraph())
+    monkeypatch.setattr(cli_module, "build_review_graph", MockGraph)
 
 
 def test_cli_review_emits_report_and_leaves_file_unmodified(
@@ -266,7 +266,7 @@ def test_cli_review_fails_for_an_incomplete_provider_review(monkeypatch, tmp_pat
             }
             return state
 
-    monkeypatch.setattr(cli_module, "build_review_graph", lambda: MockGraph())
+    monkeypatch.setattr(cli_module, "build_review_graph", MockGraph)
     test_file = tmp_path / "test.spec.ts"
     test_file.write_text("await page.click('#cta')")
     log_file = tmp_path / "error.log"
@@ -368,7 +368,7 @@ def test_heal_file_no_memory_bypasses_persistence(
             atomic_write(Path(state["test_script_path"]), replacement)
             return state
 
-    monkeypatch.setattr(cli_module, "build_graph", lambda: MockGraph())
+    monkeypatch.setattr(cli_module, "build_graph", MockGraph)
     monkeypatch.setattr(
         cli_module,
         "append_record",
@@ -409,7 +409,7 @@ def test_cli_no_memory_passes_disabled_state_to_the_graph(
             atomic_write(Path(state["test_script_path"]), state["current_code"])
             return state
 
-    monkeypatch.setattr(cli_module, "build_graph", lambda: MockGraph())
+    monkeypatch.setattr(cli_module, "build_graph", MockGraph)
 
     result = CliRunner().invoke(app, [str(test_file), "--log", str(log_file), "--no-memory"])
 
@@ -481,7 +481,7 @@ def test_heal_file_records_only_committed_selector_repairs(
             atomic_write(Path(state["test_script_path"]), replacement)
             return state
 
-    monkeypatch.setattr(cli_module, "build_graph", lambda: MockGraph())
+    monkeypatch.setattr(cli_module, "build_graph", MockGraph)
     error = "Error: waiting for locator('#old') timed out"
 
     assert cli_module._heal_file(test_file, error, [], dry_run=False).is_success is True
@@ -524,7 +524,7 @@ def test_heal_file_does_not_rerecord_memory_repairs(
             atomic_write(Path(state["test_script_path"]), replacement)
             return state
 
-    monkeypatch.setattr(cli_module, "build_graph", lambda: MemoryGraph())
+    monkeypatch.setattr(cli_module, "build_graph", MemoryGraph)
     monkeypatch.setattr(
         cli_module,
         "append_record",
@@ -582,7 +582,7 @@ def test_cli_heal_file_post_write_exception_propagates(
                 atomic_write(Path(state["test_script_path"]), candidate)
             raise OSError("probe: post-write failure")
 
-    monkeypatch.setattr(cli_module, "build_graph", lambda: MockGraph())
+    monkeypatch.setattr(cli_module, "build_graph", MockGraph)
     with pytest.raises(OSError, match="probe: post-write failure"):
         cli_module._heal_file(test_file, "Timeout error waiting for selector", [], dry_run=False)
     assert test_file.read_text() == original

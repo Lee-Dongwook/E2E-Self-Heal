@@ -1,17 +1,14 @@
 """Semantic JSX chunking for bounded LLM context."""
 
-import importlib.util
 import re
 from dataclasses import dataclass
 
 import structlog
+import tree_sitter_typescript as ts_typescript
+from tree_sitter import Language, Parser
 
 logger = structlog.get_logger(__name__)
 
-_HAS_TREE_SITTER = (
-    importlib.util.find_spec("tree_sitter") is not None
-    and importlib.util.find_spec("tree_sitter_typescript") is not None
-)
 _LOCATION_LINE_RE = re.compile(r"\bat\s+[\w./\\-]+\.(?:spec|test)\.[jt]sx?:(\d+)\b")
 _JSX_NODE_TYPES = {"jsx_element", "jsx_self_closing_element", "jsx_fragment"}
 
@@ -39,21 +36,16 @@ def chunk_for_line(source: str, line: int | None, margin: int = 1) -> CodeChunk:
     lines = source.splitlines()
     if not source or line is None or line < 1 or line > max(len(lines), 1):
         return _whole_file_chunk(source)
-    if not _HAS_TREE_SITTER:
-        return _whole_file_chunk(source)
 
     try:
         chunk = _chunk_for_line_tree_sitter(source, line, margin)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - any parser failure falls back to the whole file
         logger.warning("jsx_chunk_tree_sitter_failed_falling_back", error=str(exc))
         return _whole_file_chunk(source)
     return chunk or _whole_file_chunk(source)
 
 
 def _chunk_for_line_tree_sitter(source: str, line: int, margin: int) -> CodeChunk | None:
-    import tree_sitter_typescript as ts_typescript
-    from tree_sitter import Language, Parser
-
     code_bytes = source.encode("utf-8")
     tsx_language = Language(ts_typescript.language_tsx())
     parser = Parser(tsx_language)

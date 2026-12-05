@@ -169,7 +169,9 @@ def sync(root: Path, values: dict[str, str], files: list[str], *, write: bool) -
                 continue
             wanted = values[rule.key]
 
-            def replace(match: re.Match[str], name: str = name, rule: Rule = rule) -> str:
+            def replace(
+                match: re.Match[str], name: str = name, rule: Rule = rule, wanted: str = wanted
+            ) -> str:
                 prefix, found, suffix = match.groups()
                 if found != wanted:
                     report.changes.append((name, rule.name, found, wanted))

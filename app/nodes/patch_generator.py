@@ -533,7 +533,7 @@ def _apply(code: str, instructions: list[PatchInstruction]) -> str:
             # The model re-typed the line (quotes, indentation, spacing) rather than copying
             # it. Write its replacement in the file's formatting, and judge that line: the
             # scope gates and the AST lock below see exactly what reaches the disk.
-            instruction = instruction.model_copy(
+            instruction = instruction.model_copy(  # noqa: PLW2901 - nothing below may see the stale one
                 update={
                     "original": current,
                     "replacement": restyle_like(

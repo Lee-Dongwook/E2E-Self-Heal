@@ -215,7 +215,7 @@ def test_the_slack_notification_carries_no_secret(
     # A patched line is test source, which may hard-code a credential.
     sent: list[dict[str, Any]] = []
     monkeypatch.setattr(settings, "slack_webhook_url", "https://hooks.slack.example/T/B/X")
-    monkeypatch.setattr(notifications, "_post_to_slack", lambda payload: sent.append(payload))
+    monkeypatch.setattr(notifications, "_post_to_slack", sent.append)
     line = f'await page.fill("#key", "{SECRET}"); await page.click("#old-submit");'
     summary = RepairSummary(
         test_script_path="tests/login.spec.ts",
@@ -317,7 +317,7 @@ def test_a_configured_secret_never_survives_the_log_pipeline(
         lambda text: text,
         lambda text: (text,),
         lambda text: {"k": [text]},
-        lambda text: RuntimeError(text),
+        RuntimeError,
         lambda text: text.encode(),
     ]
     for secret, text in _cases(200):

@@ -167,7 +167,7 @@ def run_shadow(
                 **process_group_kwargs(),
             )
             try:
-                stdout, stderr = process.communicate(timeout=settings.test_timeout_seconds)
+                process.communicate(timeout=settings.test_timeout_seconds)
             except subprocess.TimeoutExpired as exc:
                 _terminate_process_tree(process)
                 try:

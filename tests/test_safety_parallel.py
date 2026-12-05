@@ -153,7 +153,7 @@ def test_a_patch_outside_the_project_is_rejected_before_anything_runs(
     outside = _PATCH.replace("proj/app.txt", "shared/reporter.ts").format(new="x")
     _write_scenario(project, "z-outside", outside)
 
-    with pytest.raises(ParallelSetupError, match="z-outside.*shared/reporter.ts"):
+    with pytest.raises(ParallelSetupError, match=r"z-outside.*shared/reporter\.ts"):
         run_parallel_safety_benchmark(
             discover_safety_scenarios(Path("scenarios")),
             jobs=2,

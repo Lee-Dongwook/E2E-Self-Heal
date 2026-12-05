@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from pydantic import ValidationError
+
 from app.shadow.interfaces import ISnapshotStore
 from app.shadow.schemas import ShadowSnapshot
 from app.shadow.snapshot_store import (
@@ -22,8 +24,8 @@ class InMemorySnapshotStore(ISnapshotStore):
         elif isinstance(data, dict):
             try:
                 snapshot = ShadowSnapshot(**data)
-            except Exception as e:
-                raise SnapshotStoreError(f"Invalid snapshot dict structure: {e}")
+            except (ValidationError, TypeError) as e:
+                raise SnapshotStoreError(f"Invalid snapshot dict structure: {e}") from e
         else:
             raise SnapshotStoreError("Unsupported data type; expected ShadowSnapshot or dict")
 

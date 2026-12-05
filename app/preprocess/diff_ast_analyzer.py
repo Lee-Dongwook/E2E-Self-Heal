@@ -1,16 +1,17 @@
 """Diff-JSX AST Analyzer: turn a git diff into before/after DOM node trees.
 
 Uses tree-sitter (tree-sitter-typescript) for robust JSX/TSX element and attribute
-extraction, with a regex-based fallback if tree-sitter is unavailable.
+extraction, with a regex-based fallback if the tree-sitter parse fails.
 """
 
 import difflib
-import importlib.util
 import re
 from collections.abc import Callable
 from typing import Any, TypedDict
 
 import structlog
+import tree_sitter_typescript as ts_typescript
+from tree_sitter import Language, Parser
 
 from app.schemas import DomDiff
 
@@ -61,10 +62,6 @@ HunkGroup = tuple[list[tuple[str, int]], list[tuple[str, int]], bool]
 
 _JSX_SUFFIXES = (".tsx", ".jsx")
 
-_HAS_TREE_SITTER = (
-    importlib.util.find_spec("tree_sitter") is not None
-    and importlib.util.find_spec("tree_sitter_typescript") is not None
-)
 
 Extractor = Callable[[str, int], list[JsxElement]]
 
@@ -235,11 +232,6 @@ def _walk_jsx_nodes(
 
 def _extract_jsx_elements_tree_sitter(code_text: str, start_line: int) -> list[JsxElement]:
     """Extract JSX elements from a code fragment via tree-sitter with line numbers."""
-    if not _HAS_TREE_SITTER:
-        return []
-    import tree_sitter_typescript as ts_typescript
-    from tree_sitter import Language, Parser
-
     tsx_language = Language(ts_typescript.language_tsx())
     parser = Parser(tsx_language)
     elements: list[JsxElement] = []
@@ -272,7 +264,7 @@ def _pair_elements(
     matcher = difflib.SequenceMatcher(None, rem_strs, add_strs, autojunk=False)
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
-            for i, j in zip(range(i1, i2), range(j1, j2)):
+            for i, j in zip(range(i1, i2), range(j1, j2), strict=True):
                 pairs.append((removed[i], added[j]))
         elif tag == "replace":
             n = min(i2 - i1, j2 - j1)
@@ -293,7 +285,7 @@ def _pair_elements(
 
 def _strip_timestamp(path: str) -> str:
     """Drop a trailing tab-delimited timestamp from a diff header path."""
-    return path.split("\t")[0] if "\t" in path else path
+    return path.split("\t", maxsplit=1)[0] if "\t" in path else path
 
 
 def _analyze(git_diff: str, extract: Extractor) -> list[DomDiff]:
@@ -425,15 +417,14 @@ def _analyze_diff_tree_sitter(git_diff: str) -> list[DomDiff]:
 def analyze_diff(git_diff: str) -> list[DomDiff]:
     """Parse the JSX/TSX regions of a git diff into lightweight DOM diffs.
 
-    Uses tree-sitter when available and falls back to regex on import or parsing failure.
+    Uses tree-sitter and falls back to regex when its parse fails.
     """
-    if _HAS_TREE_SITTER:
-        try:
-            diffs = _analyze_diff_tree_sitter(git_diff)
-            logger.debug("diff_analyzed_tree_sitter", dom_changes=len(diffs))
-            return diffs
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("tree_sitter_diff_failed_falling_back", error=str(exc))
+    try:
+        diffs = _analyze_diff_tree_sitter(git_diff)
+        logger.debug("diff_analyzed_tree_sitter", dom_changes=len(diffs))
+        return diffs
+    except Exception as exc:  # noqa: BLE001 - any parser failure falls back to regex
+        logger.warning("tree_sitter_diff_failed_falling_back", error=str(exc))
     diffs = _analyze_diff_regex(git_diff)
     logger.debug("diff_analyzed_regex", dom_changes=len(diffs))
     return diffs

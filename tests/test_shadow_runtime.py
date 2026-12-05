@@ -193,7 +193,7 @@ def test_run_shadow_with_mock_playwright_and_snapshots(
             },
             method="POST",
         )
-        with urllib.request.urlopen(request) as response:  # noqa: S310
+        with urllib.request.urlopen(request) as response:
             decision = json.loads(response.read())
         assert decision["action"] == "fulfill"
         assert decision["response"]["body"] == "mocked_body"

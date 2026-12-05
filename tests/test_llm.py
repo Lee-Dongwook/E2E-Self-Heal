@@ -4,7 +4,7 @@ Also covers the provider-agnostic factory: the right chat model is built from
 ``settings.llm_provider`` and a missing key fails loudly for key-requiring providers.
 """
 
-from typing import Any, TypedDict, cast
+from typing import Any, ClassVar, TypedDict, cast
 
 import pytest
 from langchain_anthropic import ChatAnthropic  # pyright: ignore[reportMissingImports]
@@ -410,7 +410,11 @@ def test_structured_returns_validated_model():
 def test_extract_text_flattens_content_blocks():
     # Providers like Anthropic can return content as a list of blocks, not a plain string.
     class _FakeMessage:
-        content = [{"type": "text", "text": "a"}, {"type": "text", "text": "b"}, "c"]
+        content: ClassVar[list[object]] = [
+            {"type": "text", "text": "a"},
+            {"type": "text", "text": "b"},
+            "c",
+        ]
 
     assert llm._extract_text(_FakeMessage()) == "abc"  # type: ignore[arg-type]
 
@@ -511,8 +515,8 @@ def test_generate_patch_surfaces_client_error_for_retry_and_feedback(monkeypatch
         def structured(self, *_args, **_kwargs):
             raise ValueError("llm_returned_no_parsed_output")
 
-    monkeypatch.setattr(llm, "_get_client", lambda: _FailingClient())
+    monkeypatch.setattr(llm, "_get_client", _FailingClient)
 
-    undecorated = getattr(llm.generate_patch, "__wrapped__")  # bypass tenacity's backoff waits
+    undecorated = llm.generate_patch.__wrapped__  # bypass tenacity's backoff waits
     with pytest.raises(ValueError, match="llm_returned_no_parsed_output"):
         undecorated("sys", "usr")

@@ -98,8 +98,8 @@ class PlaywrightTraceParser(ITraceParser):
         entries: list[dict] = []
         for name in stream_names:
             raw = archive.read(name).decode("utf-8", errors="replace")
-            for line_no, line in enumerate(raw.splitlines(), start=1):
-                line = line.strip()
+            for line_no, raw_line in enumerate(raw.splitlines(), start=1):
+                line = raw_line.strip()
                 if not line:
                     continue
                 try:
@@ -119,7 +119,7 @@ class PlaywrightTraceParser(ITraceParser):
     ) -> list[NetworkSnapshot]:
         """Map HAR entries onto ordered :class:`NetworkSnapshot` models."""
         # Order by monotonic time; entries lacking it keep order (stable sort).
-        ordered = sorted(entries, key=lambda entry: self._monotonic_time(entry))
+        ordered = sorted(entries, key=self._monotonic_time)
 
         snapshots: list[NetworkSnapshot] = []
         sequence = 0

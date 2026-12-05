@@ -298,16 +298,16 @@ def _result(
 
 def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
     """Run one already-broken scenario through the repair graph, restoring its test file."""
-    # These imports initialize the runtime configuration. Keep metric/report consumers usable
-    # without credentials, and only require it when the explicitly opt-in runner is invoked.
-    from app.config import settings
-    from app.graph import build_graph
-    from app.preprocess.ambiguous_target import ambiguous_replacements
-    from app.preprocess.aria_snapshot import read_failure_snapshot_with_source
-    from app.preprocess.diff_ast_analyzer import analyze_diff
-    from app.preprocess.error_log_parser import parse_error_log
-    from app.preprocess.selector_diff_check import untouched_failing_selector
-    from app.runner import run_playwright
+    # Imported on use, not at the top: report and baseline consumers import this module and
+    # would otherwise load the whole graph (about 1.2 s), and tests patch these at their source.
+    from app.config import settings  # noqa: PLC0415
+    from app.graph import build_graph  # noqa: PLC0415
+    from app.preprocess.ambiguous_target import ambiguous_replacements  # noqa: PLC0415
+    from app.preprocess.aria_snapshot import read_failure_snapshot_with_source  # noqa: PLC0415
+    from app.preprocess.diff_ast_analyzer import analyze_diff  # noqa: PLC0415
+    from app.preprocess.error_log_parser import parse_error_log  # noqa: PLC0415
+    from app.preprocess.selector_diff_check import untouched_failing_selector  # noqa: PLC0415
+    from app.runner import run_playwright  # noqa: PLC0415
 
     started = time.monotonic()
     original = scenario.test_path.read_text()
@@ -377,7 +377,7 @@ def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
             declined=declined,
             refusal_reason=reason.value if actual is ActualOutcome.REFUSE and reason else None,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - a crashed scenario is scored ERROR, not fatal
         return _result(scenario, ActualOutcome.ERROR, started, error=str(exc))
     finally:
         if scenario.test_path.read_text() != original:
