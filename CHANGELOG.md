@@ -12,6 +12,15 @@ All notable changes to this project are documented here. The format is based on
   release pull request's head once its CI (including `examples-heal`) passes, and the merge done
   with a merge commit so the tagged commit lands on `main` unchanged.
 
+### Fixed
+- **Each repair loop plans with the evidence of the run that just failed** (#511). The page
+  snapshot and the ambiguous-target check were computed once, before the first loop: after a
+  partial fix, the next diagnosis paired the new failure's log with the first failure's page,
+  and an ambiguity that only a later step revealed (a strict-mode violation, say) went to the
+  model instead of being refused. Every failed run now hands the next loop the snapshot it wrote
+  (none if it wrote none, never an older run's), and an ambiguous target in its log ends the run
+  with `ambiguous_target`, as one in the first failure does. `--selector-hint` still lifts it.
+
 ## [0.7.0] - 2026-12-05
 
 ### Added
