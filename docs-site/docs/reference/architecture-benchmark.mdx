@@ -58,7 +58,7 @@ The JSON report (`schema_version` 1) identifies the run and both configurations:
 | `model` | `provider`, `model`, `base_url`, `max_tokens`, `timeout_seconds`: the settings both systems used. No key is recorded. |
 | `corpus` | `scenario_root`, the git `commit` it was read at, `dirty` (uncommitted changes under the root at the start), and the number of `scenarios`. |
 | `repeats` | How many times each scenario ran on each system. |
-| `systems[]` | For each system: its `config` (`name`, `description`, `loop_cap`), `per_class` rates, and the full safety `report` for its runs. |
+| `systems[]` | For each system: its `config` (`name`, `description`, `loop_cap`), `per_class` rates, `runs` (every candidate it proposed, per scenario run), and the full safety `report` for its runs. |
 
 Each `per_class` row gives, as fractions of runs:
 
@@ -73,6 +73,14 @@ the baseline doesn't repair, its `refusal_reason` names the step that stopped it
 `ambiguous_target`, `guardrail_violation`, `one_shot_declined` (it proposed nothing),
 `one_shot_patch_rejected` (its patch didn't match the test) or `one_shot_test_failed` (the patched
 test still failed). A provider that never answers is an `error` for either system.
+
+Each entry in `runs` names a scenario and `run`, and lists its `candidates` in the order they were
+proposed, in the same `CandidateEvidence` form and with the same redaction as the
+[`--json` evidence](./json-output.mdx). Each candidate carries its `instructions` (line, original,
+replacement, reason), its `outcome`, and its `rejection` when it was rejected. When the AST lock
+was what rejected it, the candidate also has an `ast_lock` verdict, and `test_passed` shows how
+its test run went. The list is empty when no proposal was made: a refusal before any model call,
+or a provider failure. That is how to see *what* a system tried, not only how it ended.
 
 ## The obfuscated-drift scenarios
 

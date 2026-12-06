@@ -13,7 +13,9 @@ All notable changes to this project are documented here. The format is based on
   and its pre-model ambiguous-target refusal. Both systems run on the same scenarios, model and
   per-call budgets, interleaved, and are scored with the safety benchmark's labels and metrics.
   The JSON report gives each system's per-class healing success, correct refusals, false greens,
-  attempts and latency, with the run id, the model settings and the corpus commit. A new opt-in
+  attempts and latency, and every candidate each system proposed on each run (instructions,
+  outcome, rejection), redacted as in the `--json` evidence. It also records the run id, the
+  model settings and the corpus commit. A new opt-in
   corpus, `examples/scenarios-obfuscated`, adds six scenarios of hashed ids and classes,
   generated attributes, an inserted wrapper, a dropped handler, and a two-step dialog that needs
   a second planning pass. It runs only when asked, never in CI.

@@ -8,7 +8,6 @@ import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from functools import partial
 from importlib.metadata import version as package_version
 from pathlib import Path
 from typing import Protocol, cast
@@ -34,9 +33,8 @@ from typer.core import TyperGroup
 from app.architecture_benchmark import (
     ArchitectureComparisonReport,
     CorpusRevision,
-    SystemName,
     build_comparison_report,
-    execute_one_shot_scenario,
+    comparison_executors,
     run_architecture_comparison,
 )
 from app.benchmark import run_example_benchmark
@@ -885,11 +883,7 @@ def architecture_benchmark(
     corpus = CorpusRevision(
         scenario_root=str(scenario_root), commit=commit, dirty=dirty, scenarios=len(scenarios)
     )
-    graph_executor, one_shot_executor = execute_safety_scenario, execute_one_shot_scenario
-    if apply_patches:
-        graph_executor = partial(execute_prepared_scenario, executor=execute_safety_scenario)
-        one_shot_executor = partial(execute_prepared_scenario, executor=execute_one_shot_scenario)
-    executors = {SystemName.GRAPH: graph_executor, SystemName.ONE_SHOT: one_shot_executor}
+    executors = comparison_executors(apply_patches)
     runs = sum(1 for scenario in scenarios if scenario.runnable) * repeat * len(executors)
     started_at = datetime.now(UTC)
     try:

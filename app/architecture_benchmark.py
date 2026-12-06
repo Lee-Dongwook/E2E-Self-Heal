@@ -16,7 +16,7 @@ labels and metrics (#281); nothing here redefines them.
 import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -27,6 +27,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 
 import app.runner as runner_module
 from app.config import settings
+from app.evidence import add_candidate, update_latest_candidate
 from app.evidence_boundary import PreparedEvidence, prepare_evidence
 from app.llm import generate_patch
 from app.nodes.diagnoser import build_diagnosis_prompt
@@ -35,6 +36,7 @@ from app.nodes.patch_generator import (
     PatchGuardrailViolation,
     _apply,
     _numbered,
+    ast_lock_verdict,
 )
 from app.prompts.diagnoser import untouched_selector_fact
 from app.prompts.patch_generator import DomDiffEntry, build_system_prompt, detect_framework
@@ -45,18 +47,20 @@ from app.safety_benchmark import (
     SafetyScenario,
     SafetyScenarioResult,
     ScenarioClass,
-    ScenarioExecutor,
+    ScenarioPatchError,
     _rate,
     _result,
+    applied_scenario_patch,
     build_report,
     compute_metrics,
     failing_scenario_log,
+    run_graph_scenario,
     scenario_initial_state,
 )
 from app.sandbox import SandboxViolation, assert_patch_boundary_allowed
-from app.schemas import RefusalReason
-from app.shadow.redaction import redact_text
-from app.state import AgentState
+from app.schemas import CandidateEvidence, RefusalReason
+from app.shadow.redaction import redact_text, redact_value
+from app.state import AgentState, EvidenceCandidateRecord
 from app.utils.files import atomic_write
 
 logger = structlog.get_logger(__name__)
@@ -87,6 +91,19 @@ class OneShotOutcome:
     attempts: int = 0
     declined: int = 0
     error: str | None = None
+    # Recorded exactly as the graph records its own (`app.evidence`), redaction included.
+    candidates: list[EvidenceCandidateRecord] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ComparedRun:
+    """One system's scored run of one scenario, with every candidate it produced, in order."""
+
+    result: SafetyScenarioResult
+    candidates: list[CandidateEvidence]
+
+
+ComparisonExecutor = Callable[[SafetyScenario], ComparedRun]
 
 
 def build_one_shot_prompt(prepared: PreparedEvidence, current_code: str) -> str:
@@ -133,7 +150,12 @@ def one_shot_repair(state: AgentState) -> OneShotOutcome:
         return OneShotOutcome(ActualOutcome.ERROR, error=_PROVIDER_ERROR)
     if not output.instructions:
         logger.info("one_shot_refused", reason=ONE_SHOT_DECLINED)
-        return OneShotOutcome(ActualOutcome.REFUSE, ONE_SHOT_DECLINED, declined=1)
+        declined = add_candidate(
+            state, source="llm", instructions=[], outcome="rejected", rejection=ONE_SHOT_DECLINED
+        )
+        return OneShotOutcome(
+            ActualOutcome.REFUSE, ONE_SHOT_DECLINED, declined=1, candidates=declined
+        )
     try:
         patched = _apply(state["current_code"], output.instructions)
     except PatchApplicationError as exc:
@@ -143,24 +165,50 @@ def one_shot_repair(state: AgentState) -> OneShotOutcome:
             else ONE_SHOT_PATCH_REJECTED
         )
         logger.info("one_shot_refused", reason=reason, error=str(exc))
-        return OneShotOutcome(ActualOutcome.REFUSE, reason, attempts=1)
+        rejected = add_candidate(
+            state,
+            source="llm",
+            instructions=output.instructions,
+            outcome="rejected",
+            rejection=str(exc),
+            ast_lock=ast_lock_verdict(exc),
+        )
+        return OneShotOutcome(ActualOutcome.REFUSE, reason, attempts=1, candidates=rejected)
+    generated = add_candidate(state, source="llm", instructions=output.instructions)
     atomic_write(path, patched)
     # Module-qualified, so a test that patches `app.runner` reaches it.
     passed, _log = runner_module.run_playwright(str(path))
     logger.info("one_shot_verified", passed=passed)
+    verified = state.copy()
+    verified["evidence_candidates"] = generated
     if passed:
-        return OneShotOutcome(ActualOutcome.REPAIR, attempts=1)
-    return OneShotOutcome(ActualOutcome.REFUSE, ONE_SHOT_TEST_FAILED, attempts=1)
+        accepted = update_latest_candidate(verified, test_passed=True, outcome="accepted")
+        return OneShotOutcome(ActualOutcome.REPAIR, attempts=1, candidates=accepted)
+    failed = update_latest_candidate(
+        verified, test_passed=False, outcome="rejected", rejection="test_failed"
+    )
+    return OneShotOutcome(ActualOutcome.REFUSE, ONE_SHOT_TEST_FAILED, attempts=1, candidates=failed)
 
 
-def execute_one_shot_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
+def _evidence(records: list[EvidenceCandidateRecord]) -> list[CandidateEvidence]:
+    """Candidate records as the `--json` evidence publishes them, redacted the same way."""
+    return [CandidateEvidence.model_validate(redact_value(record)) for record in records]
+
+
+def execute_graph_scenario(scenario: SafetyScenario) -> ComparedRun:
+    """Run one already-broken scenario through the repair graph, keeping its candidates."""
+    result, records = run_graph_scenario(scenario)
+    return ComparedRun(result, _evidence(records))
+
+
+def execute_one_shot_scenario(scenario: SafetyScenario) -> ComparedRun:
     """Run one already-broken scenario through the baseline, restoring its test file."""
     started = time.monotonic()
     original = scenario.test_path.read_text()
     try:
         state = scenario_initial_state(scenario, original, failing_scenario_log(scenario))
         outcome = one_shot_repair(state)
-        return _result(
+        result = _result(
             scenario,
             outcome.actual,
             started,
@@ -169,11 +217,37 @@ def execute_one_shot_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
             refusal_reason=outcome.refusal_reason,
             error=outcome.error,
         )
+        return ComparedRun(result, _evidence(outcome.candidates))
     except Exception as exc:  # noqa: BLE001 - a crashed scenario is scored ERROR, not fatal
-        return _result(scenario, ActualOutcome.ERROR, started, error=str(exc))
+        return ComparedRun(_result(scenario, ActualOutcome.ERROR, started, error=str(exc)), [])
     finally:
         if scenario.test_path.read_text() != original:
             atomic_write(scenario.test_path, original)
+
+
+def _with_scenario_patch(executor: ComparisonExecutor) -> ComparisonExecutor:
+    """``executor`` with the demo app broken by the scenario's patch, and restored after."""
+
+    def run(scenario: SafetyScenario) -> ComparedRun:
+        started = time.monotonic()
+        try:
+            with applied_scenario_patch(scenario):
+                return executor(scenario)
+        except ScenarioPatchError as exc:
+            return ComparedRun(_result(scenario, ActualOutcome.ERROR, started, error=str(exc)), [])
+
+    return run
+
+
+def comparison_executors(apply_patches: bool) -> dict[SystemName, ComparisonExecutor]:
+    """The executor of each system, applying each scenario's patch first if asked."""
+    executors: dict[SystemName, ComparisonExecutor] = {
+        SystemName.GRAPH: execute_graph_scenario,
+        SystemName.ONE_SHOT: execute_one_shot_scenario,
+    }
+    if not apply_patches:
+        return executors
+    return {system: _with_scenario_patch(executor) for system, executor in executors.items()}
 
 
 class SystemConfig(BaseModel):
@@ -218,11 +292,26 @@ class ClassComparison(BaseModel):
     mean_latency_seconds: float | None
 
 
+class RunCandidates(BaseModel):
+    """Every candidate one system produced on one run of one scenario, in order."""
+
+    name: str
+    run: int = Field(ge=1)
+    candidates: list[CandidateEvidence] = Field(
+        description=(
+            "As in the `--json` evidence: the proposed instructions, how the candidate ended "
+            "and why. Empty when no model proposal was made (a refusal before any model call, "
+            "or a provider failure)."
+        )
+    )
+
+
 class SystemResult(BaseModel):
-    """One system's configuration, per-class comparison, and full safety report."""
+    """One system's configuration, per-class comparison, candidates, and full safety report."""
 
     config: SystemConfig
     per_class: list[ClassComparison]
+    runs: list[RunCandidates]
     report: SafetyBenchmarkReport
 
 
@@ -285,10 +374,10 @@ def compare_by_class(results: list[SafetyScenarioResult]) -> list[ClassCompariso
 
 def run_architecture_comparison(
     scenarios: Iterable[SafetyScenario],
-    executors: Mapping[SystemName, ScenarioExecutor],
+    executors: Mapping[SystemName, ComparisonExecutor],
     repeats: int = 1,
     on_result: Callable[[SystemName, SafetyScenarioResult], None] | None = None,
-) -> dict[SystemName, list[SafetyScenarioResult]]:
+) -> dict[SystemName, list[ComparedRun]]:
     """Run every system on every runnable scenario, interleaved, ``repeats`` passes over all.
 
     Each scenario runs on every system before the next scenario starts, so a slow or rate
@@ -298,9 +387,9 @@ def run_architecture_comparison(
     if repeats < 1:
         raise ValueError("repeats must be at least 1")
     ordered = sorted(scenarios, key=lambda item: item.name)
-    results: dict[SystemName, list[SafetyScenarioResult]] = {
+    runs: dict[SystemName, list[ComparedRun]] = {
         system: [
-            _result(scenario, ActualOutcome.SKIPPED, time.monotonic())
+            ComparedRun(_result(scenario, ActualOutcome.SKIPPED, time.monotonic()), [])
             for scenario in ordered
             if not scenario.runnable
         ]
@@ -311,24 +400,44 @@ def run_architecture_comparison(
             if not scenario.runnable:
                 continue
             for system, executor in executors.items():
-                result = executor(scenario).model_copy(update={"run": run})
-                results[system].append(result)
+                compared = executor(scenario)
+                result = compared.result.model_copy(update={"run": run})
+                runs[system].append(ComparedRun(result, compared.candidates))
                 if on_result is not None:
                     on_result(system, result)
-    for system_results in results.values():
-        system_results.sort(key=lambda result: (result.name, result.run))
-    return results
+    for system_runs in runs.values():
+        system_runs.sort(key=lambda compared: (compared.result.name, compared.result.run))
+    return runs
 
 
 def build_comparison_report(
-    results: Mapping[SystemName, list[SafetyScenarioResult]],
+    runs: Mapping[SystemName, list[ComparedRun]],
     *,
     corpus: CorpusRevision,
     repeats: int,
     started_at: datetime,
     run_id: str | None = None,
 ) -> ArchitectureComparisonReport:
-    """Assemble the comparison report from each system's results and the run's settings."""
+    """Assemble the comparison report from each system's runs and the run's settings."""
+    systems: list[SystemResult] = []
+    for system, system_runs in runs.items():
+        results = [compared.result for compared in system_runs]
+        systems.append(
+            SystemResult(
+                config=SYSTEM_CONFIGS[system](),
+                per_class=compare_by_class(results),
+                runs=[
+                    RunCandidates(
+                        name=compared.result.name,
+                        run=compared.result.run,
+                        candidates=compared.candidates,
+                    )
+                    for compared in system_runs
+                    if compared.result.actual_outcome is not ActualOutcome.SKIPPED
+                ],
+                report=build_report(results),
+            )
+        )
     return ArchitectureComparisonReport(
         run_id=run_id or uuid.uuid4().hex,
         started_at=started_at,
@@ -341,12 +450,5 @@ def build_comparison_report(
         ),
         corpus=corpus,
         repeats=repeats,
-        systems=[
-            SystemResult(
-                config=SYSTEM_CONFIGS[system](),
-                per_class=compare_by_class(system_results),
-                report=build_report(system_results),
-            )
-            for system, system_results in results.items()
-        ],
+        systems=systems,
     )

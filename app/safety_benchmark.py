@@ -28,7 +28,7 @@ from app.preprocess.error_log_parser import parse_error_log
 from app.preprocess.selector_diff_check import untouched_failing_selector
 from app.sandbox import SandboxViolation, assert_command_allowed, assert_write_allowed
 from app.schemas import RefusalReason
-from app.state import AgentState
+from app.state import AgentState, EvidenceCandidateRecord
 from app.utils.files import atomic_write
 
 logger = structlog.get_logger(__name__)
@@ -353,6 +353,16 @@ def failing_scenario_log(scenario: SafetyScenario) -> str:
 
 def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
     """Run one already-broken scenario through the repair graph, restoring its test file."""
+    return run_graph_scenario(scenario)[0]
+
+
+def run_graph_scenario(
+    scenario: SafetyScenario,
+) -> tuple[SafetyScenarioResult, list[EvidenceCandidateRecord]]:
+    """:func:`execute_safety_scenario`, also returning the graph's candidates in order.
+
+    The candidates are the graph's own redacted evidence records; none if it never ran.
+    """
     started = time.monotonic()
     original = scenario.test_path.read_text()
     try:
@@ -370,7 +380,7 @@ def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
             # is an outage, not a refusal: scoring it as one would count it as a correct
             # refusal on a scenario labeled `refuse` and hide the failure. As an error it
             # fails the `error_count` gate and drops out of the refusal-accuracy population.
-            return _result(
+            error = _result(
                 scenario,
                 ActualOutcome.ERROR,
                 started,
@@ -381,8 +391,9 @@ def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
                     f"(refusal reason {reason.value}); scored as an error, not a refusal"
                 ),
             )
+            return error, candidates
         actual = ActualOutcome.REPAIR if final_state["is_success"] else ActualOutcome.REFUSE
-        return _result(
+        scored = _result(
             scenario,
             actual,
             started,
@@ -390,8 +401,9 @@ def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
             declined=declined,
             refusal_reason=reason.value if actual is ActualOutcome.REFUSE and reason else None,
         )
+        return scored, candidates
     except Exception as exc:  # noqa: BLE001 - a crashed scenario is scored ERROR, not fatal
-        return _result(scenario, ActualOutcome.ERROR, started, error=str(exc))
+        return _result(scenario, ActualOutcome.ERROR, started, error=str(exc)), []
     finally:
         if scenario.test_path.read_text() != original:
             atomic_write(scenario.test_path, original)
