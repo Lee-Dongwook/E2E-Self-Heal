@@ -97,8 +97,23 @@ pip install --index-url https://test.pypi.org/simple/ \
    command updates the docs that state it. Running it twice changes nothing; `make check-pins`
    (also enforced by the test suite) fails if anything is left behind. `e2e-healer init` needs no
    change: it pins the installed version. Then move the `## [Unreleased]` section in
-   [`CHANGELOG.md`](../CHANGELOG.md) to the new version with today's date.
-4. Commit, then tag: `git tag -a vX.Y.Z -m "..."` and `git push origin main --follow-tags`.
+   [`CHANGELOG.md`](../CHANGELOG.md) to the new version with today's date. Commit this on a
+   release branch and open a pull request.
+4. Tag the pull request's head **before** merging it. The merge publishes the new `@vX.Y.Z` pins
+   at once (the README on `main`, and the docs site, which deploys on every push to `main` that
+   touches `docs-site/`), so the tag must already exist or those pins don't resolve. First wait
+   for the pull request's CI: `examples-heal` passing there is step 2's check for this commit,
+   provided `main` has not moved since the branch was cut (CI tests the merge with `main`; if
+   `main` moved, update the branch and wait for CI again). Then:
+
+   ```bash
+   git fetch origin release/X.Y.Z
+   git tag -a vX.Y.Z -m "vX.Y.Z" origin/release/X.Y.Z
+   git push origin vX.Y.Z
+   ```
+
+   Merge with **Create a merge commit**, never squash or rebase: those put a different commit on
+   `main` and leave the tag off its history.
 5. Update the moving major tag so Action users can pin `@vX`. Point it at the release *commit*
    (`vX.Y.Z^{}`), not at the `vX.Y.Z` tag object, so `v0` never becomes a tag of a tag:
    `git tag -f -a v0 -m "..." 'vX.Y.Z^{}' && git push origin v0 --force`.
