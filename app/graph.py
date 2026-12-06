@@ -32,10 +32,14 @@ class Node(Protocol):
 
 
 def route(state: AgentState) -> str:
-    """Conditional edge: end on success or when the loop cap is hit, else re-diagnose."""
+    """Conditional edge: end on success, refuse at the cap or on an ambiguity, else re-diagnose.
+
+    The Test Runner re-checks every failed run for an ambiguous target, because a later step
+    of the test can reveal one the first failure did not. No loop can resolve it either.
+    """
     if state["is_success"]:
         return END
-    if state["loop_count"] >= settings.max_loops:
+    if state["loop_count"] >= settings.max_loops or state.get("ambiguous_candidates"):
         return _REFUSAL_FINALIZER
     return "diagnoser"
 

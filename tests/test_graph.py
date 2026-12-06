@@ -24,8 +24,9 @@ from tests.factories import make_state
         ({"is_success": True}, END),
         ({"loop_count": settings.max_loops}, "refusal_finalizer"),
         ({"is_success": False, "loop_count": 0}, "diagnoser"),
+        ({"loop_count": 1, "ambiguous_candidates": ["#a", "#b"]}, "refusal_finalizer"),
     ],
-    ids=["success", "loop-cap", "retry"],
+    ids=["success", "loop-cap", "retry", "ambiguity-on-rerun"],
 )
 def test_route_selects_terminal_or_retry_path(overrides: dict, expected: str) -> None:
     assert route(make_state(**overrides)) == expected
