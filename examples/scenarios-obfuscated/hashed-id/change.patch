@@ -1,0 +1,13 @@
+diff --git a/examples/demo-app/src/components/orders/OrderGiftWrap.tsx b/examples/demo-app/src/components/orders/OrderGiftWrap.tsx
+index aeb9e41..ed96386 100644
+--- a/examples/demo-app/src/components/orders/OrderGiftWrap.tsx
++++ b/examples/demo-app/src/components/orders/OrderGiftWrap.tsx
+@@ -6,7 +6,7 @@ export function OrderGiftWrap() {
+   return (
+     <section aria-labelledby="gift-wrap-heading">
+       <h2 id="gift-wrap-heading">Gift wrap</h2>
+-      <button id="gift-wrap" type="button" onClick={() => setWrapped(true)}>
++      <button id="gw-7f3k2q" type="button" onClick={() => setWrapped(true)}>
+         Add gift wrap
+       </button>
+       <p>

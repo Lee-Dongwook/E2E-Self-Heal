@@ -1,0 +1,1 @@
+{"class":"selector_drift","expected_outcome":"repair","failing_selector":"[data-v-1a2b3c]","rationale":"The scoped-style attribute the build generates for the shipping button changed hash (data-v-1a2b3c to data-v-9e8d7f); the button and its handler are unchanged."}

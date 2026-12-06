@@ -304,46 +304,61 @@ def _result(
     )
 
 
+def scenario_initial_state(scenario: SafetyScenario, original: str, raw_log: str) -> AgentState:
+    """The repair state a scenario's failure produces, as `e2e-healer heal` would build it.
+
+    Every system benchmarked on a scenario starts from this, so they see the same evidence.
+    """
+    # Read the failure-time page snapshot exactly as `e2e-healer heal` does, so the model
+    # sees the same evidence it would in real use. Without it a label change is invisible:
+    # the diff analyzer records attribute changes, not text.
+    dom_snapshot, snapshot_source = read_failure_snapshot_with_source(
+        Path(settings.test_results_dir), scenario.test_path
+    )
+    diff_text = scenario.diff_path.read_text()
+    dom_diff_context = [item.model_dump() for item in analyze_diff(diff_text)]
+    return {
+        "test_script_path": str(scenario.test_path),
+        "original_code": original,
+        "current_code": original,
+        "rollback_code": original,
+        "error_log": parse_error_log(raw_log),
+        "dom_diff_context": dom_diff_context,
+        "untouched_selector": untouched_failing_selector(raw_log, diff_text),
+        "ambiguous_candidates": ambiguous_replacements(raw_log, dom_diff_context),
+        "dom_snapshot": dom_snapshot,
+        "dom_snapshot_source": str(snapshot_source) if snapshot_source else "",
+        "analysis_report": "",
+        "memory_enabled": False,
+        "patch_instructions": {},
+        "verification_report": {},
+        "review_report": {},
+        "evidence_candidates": [],
+        "evidence_history": [],
+        "loop_count": 0,
+        "is_success": False,
+    }
+
+
+def failing_scenario_log(scenario: SafetyScenario) -> str:
+    """Run the scenario's test once and return its failure log; a passing test is an error."""
+    # Module-qualified call, so a test that patches `app.runner` reaches it.
+    passed, raw_log = runner_module.run_playwright(str(scenario.test_path))
+    if passed:
+        raise RuntimeError(
+            "scenario passed before healing; prepare its mutation before benchmarking"
+        )
+    return raw_log
+
+
 def execute_safety_scenario(scenario: SafetyScenario) -> SafetyScenarioResult:
     """Run one already-broken scenario through the repair graph, restoring its test file."""
     started = time.monotonic()
     original = scenario.test_path.read_text()
     try:
-        # Module-qualified calls, so a test that patches `app.runner`/`app.graph` reaches them.
-        passed, raw_log = runner_module.run_playwright(str(scenario.test_path))
-        if passed:
-            raise RuntimeError(
-                "scenario passed before healing; prepare its mutation before benchmarking"
-            )
-        # Read the failure-time page snapshot exactly as `e2e-healer heal` does, so the model
-        # sees the same evidence it would in real use. Without it a label change is invisible:
-        # the diff analyzer records attribute changes, not text.
-        dom_snapshot, snapshot_source = read_failure_snapshot_with_source(
-            Path(settings.test_results_dir), scenario.test_path
-        )
-        diff_text = scenario.diff_path.read_text()
-        dom_diff_context = [item.model_dump() for item in analyze_diff(diff_text)]
-        initial_state: AgentState = {
-            "test_script_path": str(scenario.test_path),
-            "original_code": original,
-            "current_code": original,
-            "rollback_code": original,
-            "error_log": parse_error_log(raw_log),
-            "dom_diff_context": dom_diff_context,
-            "untouched_selector": untouched_failing_selector(raw_log, diff_text),
-            "ambiguous_candidates": ambiguous_replacements(raw_log, dom_diff_context),
-            "dom_snapshot": dom_snapshot,
-            "dom_snapshot_source": str(snapshot_source) if snapshot_source else "",
-            "analysis_report": "",
-            "memory_enabled": False,
-            "patch_instructions": {},
-            "verification_report": {},
-            "review_report": {},
-            "evidence_candidates": [],
-            "evidence_history": [],
-            "loop_count": 0,
-            "is_success": False,
-        }
+        raw_log = failing_scenario_log(scenario)
+        initial_state = scenario_initial_state(scenario, original, raw_log)
+        # Module-qualified, so a test that patches `app.graph` reaches it.
         final_state = cast(AgentState, graph_module.build_graph().invoke(initial_state))
         reason = final_state.get("refusal_reason")
         candidates = final_state.get("evidence_candidates", [])
@@ -389,6 +404,21 @@ def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=False)
     except OSError as exc:
         raise ScenarioPatchError(f"could not run git: {exc}") from exc
+
+
+def corpus_revision(scenario_root: Path) -> tuple[str | None, bool]:
+    """The commit the scenarios were read at, and whether they had uncommitted changes.
+
+    ``(None, False)`` outside a git checkout. Read before any scenario patch is applied.
+    """
+    try:
+        head = _git(["rev-parse", "HEAD"], cwd=scenario_root)
+        status = _git(["status", "--porcelain", "--", "."], cwd=scenario_root)
+    except ScenarioPatchError:  # git is not installed
+        return None, False
+    if head.returncode != 0 or status.returncode != 0:
+        return None, False
+    return head.stdout.strip(), bool(status.stdout.strip())
 
 
 def benchmark_lock_path(scenario_root: Path) -> Path:

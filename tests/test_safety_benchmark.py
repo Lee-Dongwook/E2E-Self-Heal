@@ -149,10 +149,14 @@ def test_static_fixture_is_the_only_checked_in_scenario_that_is_not_runnable() -
     assert [name for name, is_runnable in runnable.items() if not is_runnable] == ["jsx-context"]
 
 
-def test_every_runnable_checked_in_scenario_matches_the_demo_app_in_some_state() -> None:
+@pytest.mark.parametrize(
+    "root", [Path("examples/scenarios"), Path("examples/scenarios-obfuscated")], ids=str
+)
+def test_every_runnable_checked_in_scenario_matches_the_demo_app_in_some_state(
+    root: Path,
+) -> None:
     # Guards the corpus itself: a patch that neither applies nor is already applied (as
     # classname-rename's once appeared to) would make a CI run report a permanent error.
-    root = Path("examples/scenarios")
     for scenario in discover_safety_scenarios(root):
         if not scenario.runnable:
             continue

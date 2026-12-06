@@ -1,0 +1,1 @@
+{"class":"selector_drift","expected_outcome":"repair","failing_selector":".order-notes > textarea","rationale":"A styling wrapper now sits between the notes label and its textarea, so the child combinator no longer matches; the textarea and its preview are unchanged."}

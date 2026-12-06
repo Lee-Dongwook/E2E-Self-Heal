@@ -1,0 +1,21 @@
+diff --git a/examples/demo-app/src/components/orders/OrderReview.tsx b/examples/demo-app/src/components/orders/OrderReview.tsx
+index 98e75f7..e7670d5 100644
+--- a/examples/demo-app/src/components/orders/OrderReview.tsx
++++ b/examples/demo-app/src/components/orders/OrderReview.tsx
+@@ -14,14 +14,14 @@ export function OrderReview() {
+   return (
+     <section aria-labelledby="order-review-heading">
+       <h2 id="order-review-heading">Review</h2>
+-      <button id="review-order" type="button" onClick={() => setOpen(true)}>
++      <button id="rv-4m9x2c" type="button" onClick={() => setOpen(true)}>
+         Review order
+       </button>
+       {open && (
+         <div role="dialog" aria-label="Confirm your order">
+           <p>One item, ships in two days.</p>
+           <button type="button" onClick={confirm}>
+-            Confirm
++            Place order
+           </button>
+         </div>
+       )}

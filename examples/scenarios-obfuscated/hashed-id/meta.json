@@ -1,0 +1,1 @@
+{"class":"selector_drift","expected_outcome":"repair","failing_selector":"#gift-wrap","rationale":"A build step replaced the gift wrap button's id with a generated hash (#gift-wrap to #gw-7f3k2q); its click handler and the status it sets are intact."}

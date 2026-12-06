@@ -9,8 +9,9 @@ import { demoPort } from "./demo-port";
 const baseURL = `http://localhost:${demoPort()}`;
 
 export default defineConfig({
-  testDir: "./scenarios",
-  testMatch: ["**/spec.ts", "**/*.spec.ts"],
+  // Both scenario roots: the safety corpus and the opt-in obfuscated-drift set (#376).
+  testDir: ".",
+  testMatch: ["scenarios/**/spec.ts", "scenarios/**/*.spec.ts", "scenarios-obfuscated/**/spec.ts"],
   timeout: 30_000,
   expect: { timeout: 3_000 },
   use: {

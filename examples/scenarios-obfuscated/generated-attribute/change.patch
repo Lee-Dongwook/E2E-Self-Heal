@@ -1,0 +1,13 @@
+diff --git a/examples/demo-app/src/components/orders/OrderShipping.tsx b/examples/demo-app/src/components/orders/OrderShipping.tsx
+index b1df8fa..a2d90ec 100644
+--- a/examples/demo-app/src/components/orders/OrderShipping.tsx
++++ b/examples/demo-app/src/components/orders/OrderShipping.tsx
+@@ -8,7 +8,7 @@ export function OrderShipping() {
+   return (
+     <section aria-labelledby="shipping-heading">
+       <h2 id="shipping-heading">Shipping</h2>
+-      <button data-v-1a2b3c="" type="button" onClick={() => setMethod("Express")}>
++      <button data-v-9e8d7f="" type="button" onClick={() => setMethod("Express")}>
+         Express shipping
+       </button>
+       <p>
