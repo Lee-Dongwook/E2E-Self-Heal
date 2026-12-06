@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-05
+
 ### Added
 - **Safety baseline updates are proposed by CI** (#461).
   `gh workflow run safety-benchmark.yml --ref main -f update-baseline=true` runs the benchmark,
@@ -778,7 +780,8 @@ Preview release. Everything below is shipped and tested; the surfaces added here
 - LLM provider migrated from OpenAI to NVIDIA NIM (`openai/gpt-oss-120b`) via the
   OpenAI-compatible endpoint; Structured Outputs guardrail retained.
 
-[Unreleased]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.5.0...v0.6.0
