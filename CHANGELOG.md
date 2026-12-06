@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- **A release is tagged before its pull request merges.** Merging publishes the new `@vX.Y.Z`
+  pins in the README and the docs site, so `docs/RELEASING.md` now has the tag pushed on the
+  release pull request's head once its CI (including `examples-heal`) passes, and the merge done
+  with a merge commit so the tagged commit lands on `main` unchanged.
+
 ## [0.7.0] - 2026-12-05
 
 ### Added
