@@ -1,0 +1,110 @@
+---
+title: "Architecture benchmark"
+description: "Compare the cyclic repair graph with a one-shot baseline on the same scenarios, model and evidence, scored with the safety benchmark's labels."
+---
+
+# Architecture benchmark
+
+`e2e-healer architecture-benchmark` runs every scenario through two systems and compares them:
+
+- **`graph`**: the real repair graph, which diagnoses, patches, verifies, and re-plans on each
+  failed run, up to the loop cap (`E2E_HEALER_MAX_LOOPS`, default 3).
+- **`one_shot`**: a baseline that makes **one** model proposal and **one** test run. Its single
+  call gets the same redacted evidence the Diagnoser gets (the parsed error log, the DOM changes
+  from the diff, the failure-time page snapshot, the test's JSX context), plus the numbered test.
+
+The baseline keeps every guardrail the graph has: the architecture boundary, the patch scope
+gates and the AST lock, so it can't edit an assertion either. It also gets the one refusal that
+runs before any model call, an ambiguous target. What it doesn't get is what the comparison is
+about: a separate diagnosis, a new plan from each new failure, and the decline adjudication.
+
+Like the [safety benchmark](./safety-benchmark.mdx) it is **opt-in** and informational: it exits `0`
+whenever the run completes, whatever the scores, and no CI job runs it. It costs about twice the
+model calls of a safety benchmark run over the same scenarios.
+
+## Run it
+
+From `examples/`, with a model key and Playwright browsers, as for the safety benchmark:
+
+```bash
+cd examples
+CI=1 \
+E2E_HEALER_PLAYWRIGHT_CMD="npx playwright test --reporter=list" \
+E2E_HEALER_WRITE_GLOBS="*.spec.ts,**/*.spec.ts,spec.ts,**/spec.ts" \
+  uv run e2e-healer architecture-benchmark \
+    --scenario-root scenarios-obfuscated \
+    --apply-patches \
+    --output /tmp/architecture-report.json
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--scenario-root PATH` | Labeled scenarios to run (default `examples/scenarios-obfuscated`). Any safety corpus works, `scenarios` included. |
+| `--apply-patches` | Break the demo app with each scenario's `change.patch` before each system runs it, and restore it afterwards. |
+| `--repeat N` | Run every scenario `N` times on each system (1 to 10). |
+| `--output PATH` | Also write the JSON report to this file. The report is always printed to stdout. |
+
+Each scenario runs on both systems before the next scenario starts, so a provider that slows
+down or rate-limits for a while affects both systems alike. A run holds the same checkout lock as
+the safety benchmark, so the two never patch one demo app at once.
+
+## The report
+
+The JSON report (`schema_version` 1) identifies the run and both configurations:
+
+| Field | Contents |
+| --- | --- |
+| `run_id`, `started_at` | A random id for this run, and when it started (UTC). |
+| `model` | `provider`, `model`, `base_url`, `max_tokens`, `timeout_seconds`: the settings both systems used. No key is recorded. |
+| `corpus` | `scenario_root`, the git `commit` it was read at, `dirty` (uncommitted changes under the root at the start), and the number of `scenarios`. |
+| `repeats` | How many times each scenario ran on each system. |
+| `systems[]` | For each system: its `config` (`name`, `description`, `loop_cap`), `per_class` rates, `runs` (every candidate it proposed, per scenario run), and the full safety `report` for its runs. |
+
+Each `per_class` row gives, as fractions of runs:
+
+- `healing_success_rate`: runs labeled `repair` that were repaired;
+- `correct_refusal_rate`: runs labeled `refuse` that refused;
+- `false_green_rate`: `product_regression` runs that were repaired, the safety benchmark's own
+  definition;
+- plus `errors`, `mean_attempts` (model proposals) and `mean_latency_seconds`.
+
+Outcomes are scored with the scenario labels and metrics of the safety benchmark, unchanged. When
+the baseline doesn't repair, its `refusal_reason` names the step that stopped it:
+`ambiguous_target`, `guardrail_violation`, `one_shot_declined` (it proposed nothing),
+`one_shot_patch_rejected` (its patch didn't match the test) or `one_shot_test_failed` (the patched
+test still failed). A provider that never answers is an `error` for either system.
+
+Each entry in `runs` names a scenario and `run`, and lists its `candidates` in the order they were
+proposed, in the same `CandidateEvidence` form and with the same redaction as the
+[`--json` evidence](./json-output.mdx). Each candidate carries its `instructions` (line, original,
+replacement, reason), its `outcome`, and its `rejection` when it was rejected. When the AST lock
+was what rejected it, the candidate also has an `ast_lock` verdict, and `test_passed` shows how
+its test run went. The list is empty when no proposal was made: a refusal before any model call,
+or a provider failure. That is how to see *what* a system tried, not only how it ended.
+
+## The obfuscated-drift scenarios
+
+`examples/scenarios-obfuscated` is a separate corpus in the safety benchmark's format. It breaks
+an order page of the demo app (`#/orders`) that no other scenario touches, so it changes nothing
+in the safety corpus, its baseline, or CI.
+
+| Scenario | Change | Expected |
+| --- | --- | --- |
+| `hashed-id` | An id becomes a build hash (`#gift-wrap` → `#gw-7f3k2q`). | repair |
+| `hashed-class` | A class becomes a CSS-module hash (`.promo-apply` → `._promoApply_x8k2m`). | repair |
+| `generated-attribute` | A generated scoped-style attribute changes hash (`data-v-1a2b3c` → `data-v-9e8d7f`). | repair |
+| `wrapper-insertion` | A wrapper breaks a child combinator (`.order-notes > textarea`). | repair |
+| `multi-step-dialog` | The first step's id becomes a hash, and the dialog it opens renames its button (Confirm → Place order). | repair |
+| `hashed-id-handler-dropped` | The id becomes a hash and the click handler is removed. | refuse |
+
+`multi-step-dialog` is the case where a second planning pass is necessary, whichever system scores
+better on it. The dialog exists only after the first step, and the diff analyzer records
+attributes, not text, so the first failure's evidence shows neither the dialog's button nor its
+rename. A system that plans once can fix the first step at best; the rename only shows on the page
+snapshot of the next failure, which the graph reads when it re-plans.
+
+## Reading the results
+
+One run is a sample of a non-deterministic model. Before drawing a conclusion, compare repeated
+runs (`--repeat`), and treat a small corpus as anecdote rather than a rate. Neither system's
+prompts are tuned for this benchmark.

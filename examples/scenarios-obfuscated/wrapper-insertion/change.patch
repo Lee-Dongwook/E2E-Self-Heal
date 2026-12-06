@@ -1,0 +1,15 @@
+diff --git a/examples/demo-app/src/components/orders/OrderNotes.tsx b/examples/demo-app/src/components/orders/OrderNotes.tsx
+index 7006281..308b370 100644
+--- a/examples/demo-app/src/components/orders/OrderNotes.tsx
++++ b/examples/demo-app/src/components/orders/OrderNotes.tsx
+@@ -8,7 +8,9 @@ export function OrderNotes() {
+       <h2 id="order-notes-heading">Delivery notes</h2>
+       <label className="order-notes">
+         Notes for the courier
+-        <textarea value={notes} onChange={(event) => setNotes(event.target.value)} />
++        <span className="field-control">
++          <textarea value={notes} onChange={(event) => setNotes(event.target.value)} />
++        </span>
+       </label>
+       <p>
+         Notes <span id="order-notes-preview">{notes || "None"}</span>

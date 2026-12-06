@@ -1,0 +1,13 @@
+diff --git a/examples/demo-app/src/components/orders/OrderPromo.tsx b/examples/demo-app/src/components/orders/OrderPromo.tsx
+index 6b49caa..904b8af 100644
+--- a/examples/demo-app/src/components/orders/OrderPromo.tsx
++++ b/examples/demo-app/src/components/orders/OrderPromo.tsx
+@@ -6,7 +6,7 @@ export function OrderPromo() {
+   return (
+     <section aria-labelledby="promo-heading">
+       <h2 id="promo-heading">Promotion</h2>
+-      <button className="promo-apply" type="button" onClick={() => setApplied(true)}>
++      <button className="_promoApply_x8k2m" type="button" onClick={() => setApplied(true)}>
+         Apply promotion
+       </button>
+       <p>

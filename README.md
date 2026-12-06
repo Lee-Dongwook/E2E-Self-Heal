@@ -300,6 +300,10 @@ Playwright browsers, and a scheduled CI job publishes its report without ever bl
 `--enforce-gates` applies the release gates (false-green 0%, refusal accuracy ≥ 95%, incorrect
 refusals ≤ 20%, once a rate covers 20+ scenarios) before a release. See the
 [safety benchmark reference](docs-site/docs/reference/safety-benchmark.mdx).
+`uv run e2e-healer architecture-benchmark` runs the same kind of scenarios through the repair
+graph and through a one-shot baseline (one proposal, one test run, the same guardrails and
+evidence) and compares them per class; see the
+[architecture benchmark reference](docs-site/docs/reference/architecture-benchmark.mdx).
 
 ## Configuration
 

@@ -62,6 +62,7 @@ const sidebars: SidebarsConfig = {
                 "reference/json-output",
                 "reference/schema-versioning",
                 "reference/safety-benchmark",
+                "reference/architecture-benchmark",
             ],
         },
         {

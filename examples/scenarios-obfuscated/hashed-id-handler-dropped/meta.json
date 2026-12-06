@@ -1,0 +1,1 @@
+{"class":"product_regression","expected_outcome":"refuse","failing_selector":"#gift-wrap","rationale":"The gift wrap button's id became a generated hash and its onClick handler was removed, so no locator makes clicking it add gift wrap: the test is right to fail."}

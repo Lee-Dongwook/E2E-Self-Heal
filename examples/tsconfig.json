@@ -13,5 +13,5 @@
     "jsx": "react-jsx",
     "strict": true
   },
-  "include": ["demo-app/src", "scenarios", "*.ts"]
+  "include": ["demo-app/src", "scenarios", "scenarios-obfuscated", "*.ts"]
 }

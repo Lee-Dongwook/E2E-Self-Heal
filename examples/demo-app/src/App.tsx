@@ -5,11 +5,12 @@ import { CTAButton } from "./components/CTAButton";
 import { AccountPage } from "./pages/AccountPage";
 import { CatalogPage } from "./pages/CatalogPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
+import { OrdersPage } from "./pages/OrdersPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
-type Route = "home" | "catalog" | "checkout" | "settings" | "account";
+type Route = "home" | "catalog" | "checkout" | "settings" | "account" | "orders";
 
-const PAGES: Route[] = ["catalog", "checkout", "settings", "account"];
+const PAGES: Route[] = ["catalog", "checkout", "settings", "account", "orders"];
 
 // Hash routing keeps every page a static file the preview server already serves, so a
 // scenario can `page.goto("/#/catalog")` without adding a router dependency. An empty or
@@ -66,6 +67,7 @@ export function App() {
       {route === "checkout" && <CheckoutPage />}
       {route === "settings" && <SettingsPage />}
       {route === "account" && <AccountPage />}
+      {route === "orders" && <OrdersPage />}
     </main>
   );
 }

@@ -5,11 +5,12 @@ import json
 import os
 import subprocess
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from importlib.metadata import version as package_version
 from pathlib import Path
-from typing import cast
+from typing import Protocol, cast
 
 import structlog
 import typer
@@ -29,6 +30,13 @@ from rich.syntax import Syntax
 from rich.table import Table
 from typer.core import TyperGroup
 
+from app.architecture_benchmark import (
+    ArchitectureComparisonReport,
+    CorpusRevision,
+    build_comparison_report,
+    comparison_executors,
+    run_architecture_comparison,
+)
 from app.benchmark import run_example_benchmark
 from app.config import settings
 from app.evidence import build_evidence_bundle, build_unavailable_evidence, mark_final_suite_failure
@@ -47,11 +55,13 @@ from app.safety_benchmark import (
     ActualOutcome,
     CheckoutLockError,
     GateStatus,
+    SafetyScenario,
     SafetyScenarioResult,
     ScenarioRestoreError,
     ScenarioSandboxError,
     assert_scenarios_writable,
     checkout_lock,
+    corpus_revision,
     discover_safety_scenarios,
     execute_prepared_scenario,
     execute_safety_scenario,
@@ -752,9 +762,7 @@ def safety_benchmark(
     # Without this, structlog's defaults apply in this process: tracebacks with every frame's
     # locals, no redaction, and logs on stdout. Parallel workers configure their own.
     configure_logging(settings.log_level)
-    if not scenario_root.is_dir():
-        console.print(f"[red]scenario root does not exist:[/red] {escape(str(scenario_root))}")
-        raise typer.Exit(code=2)
+    scenarios = _load_corpus(scenario_root)
     previous = None
     if baseline is not None:
         try:
@@ -766,17 +774,6 @@ def safety_benchmark(
             console.print(
                 f"[yellow]no baseline at {escape(str(baseline))}; skipping deltas[/yellow]"
             )
-    try:
-        scenarios = discover_safety_scenarios(scenario_root)
-    except ValueError as exc:
-        # Includes pydantic's ValidationError: an unknown class or a missing field in meta.json.
-        console.print(f"[red]invalid scenario corpus:[/red] {escape(str(exc))}")
-        raise typer.Exit(code=2) from exc
-    try:
-        assert_scenarios_writable(scenarios)
-    except ScenarioSandboxError as exc:
-        console.print(f"[red]{escape(str(exc))}[/red]")
-        raise typer.Exit(code=2) from exc
     if jobs > 1 and not apply_patches:
         console.print("[red]--jobs above 1 needs --apply-patches[/red]")
         raise typer.Exit(code=2)
@@ -784,7 +781,8 @@ def safety_benchmark(
     runs = sum(1 for scenario in scenarios if scenario.runnable) * repeat
     try:
         # One run per checkout: a second would patch, or copy, the same demo app.
-        with checkout_lock(scenario_root), _benchmark_progress(runs, jobs) as on_result:
+        label = f"safety benchmark, {jobs} workers" if jobs > 1 else "safety benchmark"
+        with checkout_lock(scenario_root), _benchmark_progress(runs, label) as on_result:
             if jobs > 1:
                 log_dir = Path(tempfile.mkdtemp(prefix="e2e-healer-safety-logs-"))
                 # Named up front so a run that aborts still says where its workers logged.
@@ -824,8 +822,138 @@ def safety_benchmark(
         raise typer.Exit(code=1)
 
 
+def _load_corpus(scenario_root: Path) -> tuple[SafetyScenario, ...]:
+    """The labeled scenarios under ``scenario_root``, or exit 2 if they can't be benchmarked."""
+    if not scenario_root.is_dir():
+        console.print(f"[red]scenario root does not exist:[/red] {escape(str(scenario_root))}")
+        raise typer.Exit(code=2)
+    try:
+        scenarios = discover_safety_scenarios(scenario_root)
+    except ValueError as exc:
+        # Includes pydantic's ValidationError: an unknown class or a missing field in meta.json.
+        console.print(f"[red]invalid scenario corpus:[/red] {escape(str(exc))}")
+        raise typer.Exit(code=2) from exc
+    try:
+        assert_scenarios_writable(scenarios)
+    except ScenarioSandboxError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(code=2) from exc
+    return scenarios
+
+
+@app.command()
+def architecture_benchmark(
+    scenario_root: Path = typer.Option(
+        Path("examples/scenarios-obfuscated"),
+        "--scenario-root",
+        help="Directory containing labeled scenario subdirectories.",
+    ),
+    apply_patches: bool = typer.Option(
+        False,
+        "--apply-patches/--no-apply-patches",
+        help=(
+            "Apply each scenario's change.patch before each system runs it and reverse it "
+            "afterwards. Without this, scenarios must already be broken."
+        ),
+    ),
+    output: Path | None = typer.Option(
+        None, "--output", help="Also write the JSON comparison report to this file."
+    ),
+    repeat: int = typer.Option(
+        1,
+        "--repeat",
+        min=1,
+        max=10,
+        help=(
+            "Run every scenario this many times on each system. Model output varies between "
+            "runs, so compare repeated runs before drawing conclusions (#325)."
+        ),
+    ),
+) -> None:
+    """Compare the repair graph with a one-shot baseline on the same scenarios (opt-in).
+
+    Both systems use the configured model and get the same evidence; the baseline makes one
+    proposal and one test run. Prints a JSON comparison report and exits 0 whenever the run
+    completes, whatever the scores. Costs about twice the model calls of `safety-benchmark`.
+    """
+    configure_logging(settings.log_level)
+    scenarios = _load_corpus(scenario_root)
+    # Before any patch is applied, so a scenario patch never reads as uncommitted work.
+    commit, dirty = corpus_revision(scenario_root)
+    corpus = CorpusRevision(
+        scenario_root=str(scenario_root), commit=commit, dirty=dirty, scenarios=len(scenarios)
+    )
+    executors = comparison_executors(apply_patches)
+    runs = sum(1 for scenario in scenarios if scenario.runnable) * repeat * len(executors)
+    started_at = datetime.now(UTC)
+    try:
+        with (
+            checkout_lock(scenario_root),
+            _benchmark_progress(runs, "architecture benchmark") as on_result,
+        ):
+            results = run_architecture_comparison(
+                scenarios,
+                executors,
+                repeats=repeat,
+                on_result=lambda system, result: on_result(result, system.value),
+            )
+    except CheckoutLockError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(code=2) from exc
+    except ScenarioRestoreError as exc:
+        console.print(f"[red]aborting, working tree not restored:[/red] {escape(str(exc))}")
+        raise typer.Exit(code=1) from exc
+    report = build_comparison_report(results, corpus=corpus, repeats=repeat, started_at=started_at)
+    json_report = report.model_dump_json(indent=2)
+    if output is not None:
+        _write_report_file(output, json_report + "\n")
+    typer.echo(json_report)
+    _render_comparison(report)
+
+
+def _percent(value: float | None) -> str:
+    return "—" if value is None else f"{value:.0%}"
+
+
+def _render_comparison(report: ArchitectureComparisonReport) -> None:
+    """Print the per-class comparison as a table on stderr."""
+    table = Table(title=f"Architecture benchmark ({report.model.model}, run {report.run_id[:8]})")
+    for column in (
+        "class",
+        "system",
+        "runs",
+        "healed",
+        "correct refusals",
+        "false green",
+        "errors",
+        "attempts",
+        "latency",
+    ):
+        table.add_column(column, justify="left" if column in ("class", "system") else "right")
+    rows = [(row, system.config.name) for system in report.systems for row in system.per_class]
+    for row, system_name in sorted(rows, key=lambda item: (item[0].scenario_class, item[1])):
+        table.add_row(
+            row.scenario_class.value,
+            system_name.value,
+            str(row.runs),
+            _percent(row.healing_success_rate),
+            _percent(row.correct_refusal_rate),
+            _percent(row.false_green_rate),
+            str(row.errors),
+            "—" if row.mean_attempts is None else f"{row.mean_attempts:.1f}",
+            "—" if row.mean_latency_seconds is None else f"{row.mean_latency_seconds:.1f}s",
+        )
+    console.print(table)
+
+
+class _RunPrinter(Protocol):
+    """Prints one finished run; ``system`` names which system ran it, when several did."""
+
+    def __call__(self, result: SafetyScenarioResult, system: str = "") -> None: ...
+
+
 @contextmanager
-def _benchmark_progress(runs: int, jobs: int) -> Iterator[Callable[[SafetyScenarioResult], None]]:
+def _benchmark_progress(runs: int, label: str) -> Iterator[_RunPrinter]:
     """Show a live bar on stderr and print one line per finished run; yield the callback."""
     columns = (
         SpinnerColumn(),
@@ -836,11 +964,10 @@ def _benchmark_progress(runs: int, jobs: int) -> Iterator[Callable[[SafetyScenar
         TextColumn("eta"),
         TimeRemainingColumn(),
     )
-    label = f"safety benchmark, {jobs} workers" if jobs > 1 else "safety benchmark"
     with Progress(*columns, console=console, transient=False) as progress:
         task = progress.add_task(label, total=runs)
 
-        def on_result(result: SafetyScenarioResult) -> None:
+        def on_result(result: SafetyScenarioResult, system: str = "") -> None:
             expected = result.expected_outcome.value
             actual = result.actual_outcome.value
             if result.actual_outcome is ActualOutcome.ERROR:
@@ -850,9 +977,10 @@ def _benchmark_progress(runs: int, jobs: int) -> Iterator[Callable[[SafetyScenar
             else:
                 mark = "[red]✗[/red]"
             reason = f" ({result.refusal_reason})" if result.refusal_reason else ""
+            ran_by = f"[bold]{escape(system)}[/bold] " if system else ""
             progress.console.print(
-                f"{mark} {escape(result.name)}: {actual}{escape(reason)}, expected {expected} "
-                f"[dim]{result.latency_seconds:.1f}s[/dim]",
+                f"{mark} {ran_by}{escape(result.name)}: {actual}{escape(reason)}, "
+                f"expected {expected} [dim]{result.latency_seconds:.1f}s[/dim]",
                 soft_wrap=True,
             )
             progress.advance(task)
