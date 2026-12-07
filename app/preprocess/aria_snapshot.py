@@ -20,7 +20,9 @@ DEFAULT_MAX_SNAPSHOT_CHARS = 2500
 
 _SNAPSHOT_RE = re.compile(r"#\s*Page snapshot\s*```\s*ya?ml\s*\n(.*?)\n```", re.DOTALL)
 
-_LOCATION_RE = re.compile(r"^-\s*Location:\s*(?P<path>.+?)(?::\d+:\d+)?\s*$", re.MULTILINE)
+_LOCATION_RE = re.compile(
+    r"^-\s*Location:\s*(?P<path>.+?)(?::(?P<line>\d+):\d+)?\s*$", re.MULTILINE
+)
 _NAME_RE = re.compile(r"^-\s*Name:\s*(?P<path>[^>\r\n]+?)(?:\s*>>.*)?$", re.MULTILINE)
 
 
@@ -60,11 +62,14 @@ def extract_page_snapshot(error_context_md: str | None) -> str:
 
 
 def _find_matching_contexts(
-    results_dir: Path, test_path: Path | None
+    results_dir: Path, test_path: Path | None, test_line: int | None = None
 ) -> tuple[list[Path], str | None]:
     """Find error-context.md files matching the test identity.
 
     Returns (matching_paths, diagnostic_message). With no ``test_path``, returns all contexts.
+    With ``test_line`` (where the failing test is declared), only that test's context counts:
+    another failing test in the same file wrote its own page, which must never be paired with
+    this failure. A context that records no line is used only when it is the file's only one.
     """
     contexts: list[Path] = []
     for path in results_dir.rglob("*error-context*.md"):
@@ -81,6 +86,7 @@ def _find_matching_contexts(
     # Playwright records the untruncated test path in the context body. Prefer
     # this identity over the result-directory name, which may be truncated.
     contexts_with_locations: list[tuple[Path, str]] = []
+    line_of: dict[Path, int] = {}
     for path in contexts:
         try:
             content = path.read_text()
@@ -90,6 +96,9 @@ def _find_matching_contexts(
         location_match = _LOCATION_RE.search(content) or _NAME_RE.search(content)
         if location_match:
             contexts_with_locations.append((path, location_match.group("path")))
+            line = location_match.groupdict().get("line")
+            if line is not None:
+                line_of[path] = int(line)
 
     if contexts_with_locations:
         matching = [
@@ -112,6 +121,19 @@ def _find_matching_contexts(
         )
         return [], f"No error-context.md found for test '{test_path}'"
 
+    if test_line is not None:
+        declared_here = [path for path in matching if line_of.get(path) == test_line]
+        unattributable = len(matching) > 1 or matching[0] in line_of
+        if not declared_here and unattributable:
+            logger.warning(
+                "failure_snapshot_no_test_match",
+                test_path=str(test_path),
+                test_line=test_line,
+                file_contexts=len(matching),
+            )
+            return [], f"No error-context.md for the test at line {test_line} of '{test_path}'"
+        matching = declared_here or matching
+
     if len(matching) > 1:
         # Concurrent runs or stale artifacts can match several; newest wins.
         matching = sorted(matching, key=lambda p: p.stat().st_mtime, reverse=True)
@@ -125,19 +147,24 @@ def _find_matching_contexts(
     return matching, None
 
 
-def read_failure_snapshot(results_dir: Path, test_path: Path | None = None) -> str:
+def read_failure_snapshot(
+    results_dir: Path, test_path: Path | None = None, test_line: int | None = None
+) -> str:
     """Return the ARIA page snapshot for the specified test, or '' if unavailable.
 
     Returns '' when there is no results dir, no matching snapshot, or the file read fails, so
     callers degrade gracefully.
     """
-    return read_failure_snapshot_with_source(results_dir, test_path)[0]
+    return read_failure_snapshot_with_source(results_dir, test_path, test_line)[0]
 
 
 def read_failure_snapshot_with_source(
-    results_dir: Path, test_path: Path | None = None
+    results_dir: Path, test_path: Path | None = None, test_line: int | None = None
 ) -> tuple[str, Path | None]:
-    """Return a failure snapshot and its matching error-context.md path when available."""
+    """Return a failure snapshot and its matching error-context.md path when available.
+
+    ``test_line`` is where the failing test is declared (see :func:`first_failure_line`).
+    """
     if not results_dir.exists():
         return "", None
     try:
@@ -145,7 +172,7 @@ def read_failure_snapshot_with_source(
     except SandboxViolation as exc:
         logger.warning("failure_snapshot_sandbox_denied", path=str(results_dir), error=str(exc))
         return "", None
-    contexts, diagnostic = _find_matching_contexts(results_dir, test_path)
+    contexts, diagnostic = _find_matching_contexts(results_dir, test_path, test_line)
     if not contexts:
         if diagnostic:
             logger.info("failure_snapshot_skipped", reason=diagnostic)

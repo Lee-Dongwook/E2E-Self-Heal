@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.preprocess.error_log_parser import first_failure, parse_error_log
+from app.preprocess.error_log_parser import first_failure, first_failure_line, parse_error_log
 
 SAMPLE_LOG = """
 Running 1 test using 1 worker
@@ -192,3 +192,30 @@ _STRICT_DUMP = _SECOND.split("Call log:")[0]
 )
 def test_first_failure_block(log: str, expected: str) -> None:
     assert first_failure(log) == expected
+
+
+# Headers as Playwright's list reporter prints them, with and without a project prefix.
+TWO_FAILURES_IN_ONE_SPEC = """
+  1) scenarios/checkout/spec.ts:3:1 › first fails ──────────────
+
+    Error: locator.click: Timeout 3000ms exceeded.
+
+  2) scenarios/checkout/spec.ts:8:1 › second fails ─────────────
+
+    Error: expect(locator).toBeVisible() failed
+"""
+
+
+@pytest.mark.parametrize(
+    ("log", "expected"),
+    [
+        (TWO_FAILURES_IN_ONE_SPEC, 3),
+        (TWO_FAILURES_IN_ONE_SPEC.replace("1) ", "1) [chromium] › "), 3),
+        ("Error: locator.click: Timeout 3000ms exceeded.", None),
+    ],
+    ids=["list-reporter", "project-prefix", "no-header"],
+)
+def test_first_failure_line_is_where_the_first_failing_test_is_declared(
+    log: str, expected: int | None
+) -> None:
+    assert first_failure_line(log) == expected

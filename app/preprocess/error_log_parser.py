@@ -62,6 +62,17 @@ def first_failure(raw_log: str) -> str:
     return raw_log[start : min(ends, default=len(raw_log))]
 
 
+def first_failure_line(raw_log: str) -> int | None:
+    """The line the first failing test is declared on, from its reporter header, if any.
+
+    Playwright's header (``1) path/spec.ts:3:1 › title``) names the same place the failure's
+    ``error-context.md`` records as its ``Location``, so it tells that test's page snapshot
+    apart from another failing test's in the same file.
+    """
+    header = _HEADER_RE.search(first_failure(raw_log))
+    return int(header.group(2)) if header else None
+
+
 def first_failure_reason(raw_log: str) -> tuple[str, str]:
     """The first failure's reason line, and the rest of its block after that line."""
     block = first_failure(raw_log)

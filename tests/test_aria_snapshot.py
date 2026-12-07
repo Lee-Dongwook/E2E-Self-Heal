@@ -203,3 +203,44 @@ def test_read_failure_snapshot_matches_truncated_directory_using_location(
     )
     assert "Target" in snapshot
     assert "Wrong test" not in snapshot
+
+
+def _context(results_dir: Path, name: str, line: int | None, page: str) -> Path:
+    directory = results_dir / f"checkout-spec.ts-{name}"
+    directory.mkdir(parents=True)
+    location = f"- Location: scenarios/checkout/spec.ts:{line}:1\n" if line is not None else ""
+    path = directory / "error-context.md"
+    path.write_text(
+        f"# Test info\n- Name: checkout/spec.ts >> {name}\n{location}\n"
+        f"# Page snapshot\n```yaml\n{page}\n```"
+    )
+    return path
+
+
+def test_the_first_failures_page_is_chosen_over_a_newer_one_from_the_same_spec(
+    tmp_path: Path,
+) -> None:
+    results_dir = tmp_path / "test-results"
+    first = _context(results_dir, "first-fails", 3, "- button: First page")
+    _context(results_dir, "second-fails", 8, "- button: Second page")
+    os.utime(first, (time.time() - 60, time.time() - 60))
+
+    snapshot = read_failure_snapshot(results_dir, Path("scenarios/checkout/spec.ts"), 3)
+
+    assert "First page" in snapshot
+
+
+def test_no_snapshot_rather_than_another_tests_page(tmp_path: Path) -> None:
+    results_dir = tmp_path / "test-results"
+    _context(results_dir, "second-fails", 8, "- button: Second page")
+
+    assert read_failure_snapshot(results_dir, Path("scenarios/checkout/spec.ts"), 3) == ""
+
+
+def test_a_lone_context_that_records_no_line_is_still_used(tmp_path: Path) -> None:
+    results_dir = tmp_path / "test-results"
+    _context(results_dir, "first-fails", None, "- button: Only page")
+
+    snapshot = read_failure_snapshot(results_dir, Path("scenarios/checkout/spec.ts"), 3)
+
+    assert "Only page" in snapshot

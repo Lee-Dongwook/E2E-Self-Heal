@@ -119,3 +119,5 @@ def test_memory_test_failure_restores_original_source(
     assert result["current_code"] == original
     assert result["loop_count"] == 0
     assert test_file.read_text(encoding="utf-8") == original
+    # The restored code's own failure stays the evidence; the cached selector's run is not it.
+    assert {"error_log", "dom_snapshot", "ambiguous_candidates"}.isdisjoint(result)
