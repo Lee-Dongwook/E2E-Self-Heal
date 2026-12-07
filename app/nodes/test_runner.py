@@ -1,6 +1,5 @@
 """Test Runner node: write the patched test and run Playwright."""
 
-import time
 from pathlib import Path
 
 import structlog
@@ -9,7 +8,11 @@ from app.config import settings
 from app.evidence import add_loop_event, update_latest_candidate
 from app.preprocess.ambiguous_target import ambiguous_replacements
 from app.preprocess.aria_snapshot import read_failure_snapshot_with_source
-from app.preprocess.error_log_parser import first_failure_line, parse_error_log
+from app.preprocess.error_log_parser import (
+    FailureIdentity,
+    first_failure_identity,
+    parse_error_log,
+)
 from app.runner import run_playwright
 from app.state import AgentState
 from app.utils.files import atomic_write
@@ -17,19 +20,34 @@ from app.utils.files import atomic_write
 logger = structlog.get_logger(__name__)
 
 
+def _context_versions() -> dict[Path, int]:
+    """Every failure context under the results directory, with its modification time."""
+    results = Path(settings.test_results_dir)
+    if not results.is_dir():
+        return {}
+    versions: dict[Path, int] = {}
+    for context in results.rglob("*error-context*.md"):
+        try:
+            versions[context.resolve()] = context.stat().st_mtime_ns
+        except FileNotFoundError:  # removed while listing; it can't be this run's anyway
+            continue
+    return versions
+
+
 def _failure_snapshot_since(
-    test_path: Path, started: float, test_line: int | None
+    test_path: Path, before: dict[Path, int], failure: FailureIdentity
 ) -> tuple[str, str]:
     """The page snapshot this run wrote for the failure it reports, and its source, or none.
 
-    A snapshot older than the run belongs to an earlier failure, and one for another failing
-    test of the same file belongs to that test. Returning nothing then keeps the next
-    diagnosis from pairing this run's log with a different page.
+    ``before`` is every context as it was before the run: one this run did not create or
+    rewrite belongs to an earlier failure, and one for another failing test belongs to that
+    test. Returning nothing then keeps the next diagnosis from pairing this run's log with a
+    different page.
     """
     snapshot, source = read_failure_snapshot_with_source(
-        Path(settings.test_results_dir), test_path, test_line
+        Path(settings.test_results_dir), test_path, failure
     )
-    if source is None or source.stat().st_mtime < started:
+    if source is None or before.get(source.resolve()) == source.stat().st_mtime_ns:
         return "", ""
     return snapshot, str(source)
 
@@ -45,7 +63,7 @@ def test_runner(state: AgentState) -> dict:
     logger.info("test_runner_started", test_script_path=path)
     atomic_write(Path(path), state["current_code"])
 
-    started = time.time()
+    before = _context_versions()
     passed, log = run_playwright(path)
     if passed:
         logger.info("test_runner_passed", loop_count=state["loop_count"])
@@ -77,7 +95,7 @@ def test_runner(state: AgentState) -> dict:
         }
     next_count = state["loop_count"] + 1
     dom_snapshot, snapshot_source = _failure_snapshot_since(
-        Path(path), started, first_failure_line(log)
+        Path(path), before, first_failure_identity(log)
     )
     ambiguous = ambiguous_replacements(log, state["dom_diff_context"])
     logger.info(

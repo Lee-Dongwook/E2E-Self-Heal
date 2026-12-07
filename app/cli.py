@@ -47,7 +47,7 @@ from app.notifications import notify_heal_outcome
 from app.preprocess.ambiguous_target import ambiguous_replacements
 from app.preprocess.aria_snapshot import read_failure_snapshot, read_failure_snapshot_with_source
 from app.preprocess.diff_ast_analyzer import analyze_diff
-from app.preprocess.error_log_parser import first_failure_line, parse_error_log
+from app.preprocess.error_log_parser import first_failure_identity, parse_error_log
 from app.preprocess.failure_scanner import scan_failing_tests
 from app.preprocess.selector_diff_check import untouched_failing_selector
 from app.runner import run_playwright
@@ -234,7 +234,7 @@ def _heal_file(
     original_code = test_path.read_text()
     parsed_error_log = parse_error_log(raw_log)
     dom_snapshot, snapshot_source = read_failure_snapshot_with_source(
-        Path(settings.test_results_dir), test_path, first_failure_line(raw_log)
+        Path(settings.test_results_dir), test_path, first_failure_identity(raw_log)
     )
     initial_state: AgentState = {
         "test_script_path": str(test_path),
@@ -431,7 +431,7 @@ def _review_file(test_path: Path, raw_log: str, dom_diff_context: list[dict]) ->
         "error_log": parse_error_log(raw_log),
         "dom_diff_context": dom_diff_context,
         "dom_snapshot": read_failure_snapshot(
-            Path(settings.test_results_dir), test_path, first_failure_line(raw_log)
+            Path(settings.test_results_dir), test_path, first_failure_identity(raw_log)
         ),
         "analysis_report": "",
         "patch_instructions": {},

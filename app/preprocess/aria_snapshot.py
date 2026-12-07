@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 
 import structlog
 
+from app.preprocess.error_log_parser import FailureIdentity
 from app.sandbox import SandboxViolation, assert_read_allowed
 
 logger = structlog.get_logger(__name__)
@@ -61,16 +62,36 @@ def extract_page_snapshot(error_context_md: str | None) -> str:
     return match.group(1).strip() if match else ""
 
 
+def _attached_context(results_dir: Path, attachment: str) -> tuple[list[Path], str | None]:
+    """The failure's own ``Error Context`` file, if it is a readable file under the results."""
+    path = Path(attachment).expanduser()
+    resolved = (path if path.is_absolute() else Path.cwd() / path).resolve()
+    if not resolved.is_relative_to(results_dir.resolve()):
+        logger.warning("failure_snapshot_attachment_outside_results", attachment=attachment)
+        return [], f"error context {attachment!r} is outside the results directory"
+    try:
+        assert_read_allowed(resolved)
+    except SandboxViolation as exc:
+        logger.warning("failure_snapshot_file_sandbox_denied", path=str(resolved), error=str(exc))
+        return [], f"error context {attachment!r} may not be read"
+    if not resolved.is_file():
+        return [], f"error context {attachment!r} does not exist"
+    return [resolved], None
+
+
 def _find_matching_contexts(
-    results_dir: Path, test_path: Path | None, test_line: int | None = None
+    results_dir: Path, test_path: Path | None, failure: FailureIdentity | None = None
 ) -> tuple[list[Path], str | None]:
-    """Find error-context.md files matching the test identity.
+    """Find the error-context.md of the failure being repaired.
 
     Returns (matching_paths, diagnostic_message). With no ``test_path``, returns all contexts.
-    With ``test_line`` (where the failing test is declared), only that test's context counts:
-    another failing test in the same file wrote its own page, which must never be paired with
-    this failure. A context that records no line is used only when it is the file's only one.
+    A ``failure`` that names its ``Error Context`` attachment gets exactly that file, or none.
+    Otherwise contexts are matched by test file, then by the line ``failure`` is declared on;
+    if that still leaves more than one (another failing test of the file, a second project,
+    a parameterized case), none is returned: a page of the wrong test is worse than no page.
     """
+    if failure is not None and failure.context is not None:
+        return _attached_context(results_dir, failure.context)
     contexts: list[Path] = []
     for path in results_dir.rglob("*error-context*.md"):
         try:
@@ -121,6 +142,7 @@ def _find_matching_contexts(
         )
         return [], f"No error-context.md found for test '{test_path}'"
 
+    test_line = failure.line if failure is not None else None
     if test_line is not None:
         declared_here = [path for path in matching if line_of.get(path) == test_line]
         unattributable = len(matching) > 1 or matching[0] in line_of
@@ -135,35 +157,31 @@ def _find_matching_contexts(
         matching = declared_here or matching
 
     if len(matching) > 1:
-        # Concurrent runs or stale artifacts can match several; newest wins.
-        matching = sorted(matching, key=lambda p: p.stat().st_mtime, reverse=True)
         logger.warning(
-            "failure_snapshot_ambiguous_match",
-            test_path=str(test_path),
-            matches=len(matching),
-            picked=str(matching[0]),
+            "failure_snapshot_ambiguous_match", test_path=str(test_path), matches=len(matching)
         )
+        return [], f"{len(matching)} error-context.md files could belong to '{test_path}'"
 
     return matching, None
 
 
 def read_failure_snapshot(
-    results_dir: Path, test_path: Path | None = None, test_line: int | None = None
+    results_dir: Path, test_path: Path | None = None, failure: FailureIdentity | None = None
 ) -> str:
     """Return the ARIA page snapshot for the specified test, or '' if unavailable.
 
     Returns '' when there is no results dir, no matching snapshot, or the file read fails, so
     callers degrade gracefully.
     """
-    return read_failure_snapshot_with_source(results_dir, test_path, test_line)[0]
+    return read_failure_snapshot_with_source(results_dir, test_path, failure)[0]
 
 
 def read_failure_snapshot_with_source(
-    results_dir: Path, test_path: Path | None = None, test_line: int | None = None
+    results_dir: Path, test_path: Path | None = None, failure: FailureIdentity | None = None
 ) -> tuple[str, Path | None]:
     """Return a failure snapshot and its matching error-context.md path when available.
 
-    ``test_line`` is where the failing test is declared (see :func:`first_failure_line`).
+    ``failure`` identifies the failing test (see :func:`first_failure_identity`).
     """
     if not results_dir.exists():
         return "", None
@@ -172,7 +190,7 @@ def read_failure_snapshot_with_source(
     except SandboxViolation as exc:
         logger.warning("failure_snapshot_sandbox_denied", path=str(results_dir), error=str(exc))
         return "", None
-    contexts, diagnostic = _find_matching_contexts(results_dir, test_path, test_line)
+    contexts, diagnostic = _find_matching_contexts(results_dir, test_path, failure)
     if not contexts:
         if diagnostic:
             logger.info("failure_snapshot_skipped", reason=diagnostic)
