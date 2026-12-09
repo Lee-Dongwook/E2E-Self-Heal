@@ -290,3 +290,17 @@ def test_a_lone_context_that_records_no_line_is_still_used(tmp_path: Path) -> No
     snapshot = read_failure_snapshot(results_dir, Path("scenarios/checkout/spec.ts"), AT_LINE_3)
 
     assert "Only page" in snapshot
+
+
+def test_a_failure_with_no_identity_never_borrows_another_tests_lone_page(
+    tmp_path: Path,
+) -> None:
+    # A reporter that prints no header and no Error Context: the one context in the file
+    # may be another failing test's, so it is not paired with this failure.
+    results_dir = tmp_path / "test-results"
+    _context(results_dir, "second-fails", 8, "- button: Second page")
+    unidentified = FailureIdentity(line=None, context=None)
+
+    assert (
+        read_failure_snapshot(results_dir, Path("scenarios/checkout/spec.ts"), unidentified) == ""
+    )

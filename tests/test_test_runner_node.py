@@ -45,8 +45,12 @@ def test_a_failed_run_hands_the_next_loop_the_page_it_failed_on(
 
     def run(_path: str) -> tuple[bool, str]:
         # The first step now passes; the dialog it opens fails on its renamed button.
-        _write_context(results, "- dialog:\n  - button: Place order")
-        return False, "Error: locator.click: Timeout 5000ms exceeded."
+        context = _write_context(results, "- dialog:\n  - button: Place order")
+        return False, (
+            "  1) checkout.spec.ts:3:1 › pays ────\n\n"
+            "    Error: locator.click: Timeout 5000ms exceeded.\n\n"
+            f"    Error Context: {context}\n"
+        )
 
     monkeypatch.setattr(test_runner_node, "run_playwright", run)
 

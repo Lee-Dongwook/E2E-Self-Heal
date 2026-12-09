@@ -89,9 +89,14 @@ def _find_matching_contexts(
     Otherwise contexts are matched by test file, then by the line ``failure`` is declared on;
     if that still leaves more than one (another failing test of the file, a second project,
     a parameterized case), none is returned: a page of the wrong test is worse than no page.
+    A ``failure`` with neither (a reporter that prints no header) gets none either: even a
+    single context of the file could be another failing test's.
     """
     if failure is not None and failure.context is not None:
         return _attached_context(results_dir, failure.context)
+    if failure is not None and failure.line is None:
+        logger.info("failure_snapshot_unidentified", test_path=str(test_path))
+        return [], "the failure names neither its test's line nor its error context"
     contexts: list[Path] = []
     for path in results_dir.rglob("*error-context*.md"):
         try:

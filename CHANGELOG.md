@@ -39,8 +39,9 @@ All notable changes to this project are documented here. The format is based on
   test being repaired: it is the `Error Context` file Playwright attached to that failure. A log
   without one falls back to matching the test's file and declaration line, and gets no snapshot
   when that leaves more than one candidate (another failing test, a second project, a
-  parameterized case), where the newest used to win. This applies to the first failure too, in
-  `heal`, `review` and the benchmark.
+  parameterized case), where the newest used to win. A log with neither, from a reporter that
+  prints no failure header, gets no snapshot; Playwright's `list`, `line` and `dot` reporters
+  print both. This applies to the first failure too, in `heal`, `review` and the benchmark.
 
 ## [0.7.0] - 2026-12-05
 
