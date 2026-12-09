@@ -69,9 +69,14 @@ def test_a_snapshot_from_an_earlier_run_is_never_paired_with_a_new_log(
     monkeypatch.setattr(settings, "test_results_dir", str(results))
     stale = _write_context(results, "- button: Pay")
     os.utime(stale, (1_000_000_000, 1_000_000_000))
-    monkeypatch.setattr(
-        test_runner_node, "run_playwright", lambda _path: (False, "Error: Timeout 5000ms")
+    # The log names `stale` as its own attachment, and the run leaves it untouched, so only
+    # the freshness check can tell it belongs to an earlier failure.
+    stale_log = (
+        "  1) checkout.spec.ts:3:1 › pays ────\n\n"
+        "    Error: locator.click: Timeout 5000ms exceeded.\n\n"
+        f"    Error Context: {stale}\n"
     )
+    monkeypatch.setattr(test_runner_node, "run_playwright", lambda _path: (False, stale_log))
 
     result = test_runner_node.test_runner(_failed_state(tmp_path))
 
