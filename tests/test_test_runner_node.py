@@ -84,6 +84,35 @@ def test_a_snapshot_from_an_earlier_run_is_never_paired_with_a_new_log(
     assert result["dom_snapshot_source"] == ""
 
 
+def test_an_unreadable_old_context_never_stops_the_test_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # An old results folder that can be listed but not entered: its context is found, but
+    # stat() is denied. The candidate must still be tested.
+    results = tmp_path / "test-results"
+    monkeypatch.setattr(settings, "test_results_dir", str(results))
+    locked = results / "old-run" / "error-context.md"
+    locked.parent.mkdir(parents=True)
+    locked.write_text("# Page snapshot\n```yaml\n- button: Old\n```\n")
+    real_stat = Path.stat
+
+    def stat(self: Path, *args: object, **kwargs: object) -> os.stat_result:
+        if self.name == "error-context.md" and self.parent.name == "old-run":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_stat(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "stat", stat)
+    runs: list[str] = []
+    monkeypatch.setattr(
+        test_runner_node, "run_playwright", lambda path: (runs.append(path) is None, "")
+    )
+
+    result = test_runner_node.test_runner(_failed_state(tmp_path))
+
+    assert result["is_success"] is True
+    assert len(runs) == 1
+
+
 def test_an_ambiguity_revealed_by_a_later_run_is_reported(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

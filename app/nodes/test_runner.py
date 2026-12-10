@@ -21,7 +21,11 @@ logger = structlog.get_logger(__name__)
 
 
 def _context_versions() -> dict[Path, int]:
-    """Every failure context under the results directory, with its modification time."""
+    """Every readable failure context under the results directory, with its modification time.
+
+    One that can't be read (removed while listing, or in a folder that can't be entered) is
+    skipped: this snapshot of the results must never stop the test run itself.
+    """
     results = Path(settings.test_results_dir)
     if not results.is_dir():
         return {}
@@ -29,8 +33,8 @@ def _context_versions() -> dict[Path, int]:
     for context in results.rglob("*error-context*.md"):
         try:
             versions[context.resolve()] = context.stat().st_mtime_ns
-        except FileNotFoundError:  # removed while listing; it can't be this run's anyway
-            continue
+        except OSError as exc:
+            logger.warning("failure_context_skipped", path=str(context), error=str(exc))
     return versions
 
 
