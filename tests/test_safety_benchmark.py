@@ -605,12 +605,20 @@ def test_the_graph_sees_the_failure_time_page_snapshot(
     # Issue #328: the CLI gives the model Playwright's failure-time page snapshot, and the
     # benchmark gave it nothing. A label change is then invisible: the git diff analyzer
     # records attribute changes, not text, so the page is the only place the new label shows.
+    monkeypatch.chdir(tmp_path)
     results = tmp_path / "test-results" / "s.spec.ts-opens-onboarding"
     results.mkdir(parents=True)
     (results / "error-context.md").write_text(
         '# Page snapshot\n\n```yaml\n- button "Start now"\n```\n'
     )
     monkeypatch.setattr(settings, "test_results_dir", str(tmp_path / "test-results"))
+    # As Playwright reports it: the failure names its own error context.
+    failure_log = (
+        "  1) s.spec.ts:1:1 › opens onboarding ────\n\n"
+        "    Error: locator('#old') timed out\n\n"
+        "    Error Context: test-results/s.spec.ts-opens-onboarding/error-context.md\n"
+    )
+    monkeypatch.setattr(runner_module, "run_playwright", lambda path: (False, failure_log))
     captured = _capture_initial_state(monkeypatch)
 
     execute_safety_scenario(graph_scenario)

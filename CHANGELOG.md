@@ -34,6 +34,14 @@ All notable changes to this project are documented here. The format is based on
   model instead of being refused. Every failed run now hands the next loop the snapshot it wrote
   (none if it wrote none, never an older run's), and an ambiguous target in its log ends the run
   with `ambiguous_target`, as one in the first failure does. `--selector-hint` still lifts it.
+  A rejected history candidate is still a cache miss: the model plans from the restored code's
+  own failure, not from the cached selector's run. The page snapshot now belongs to the failing
+  test being repaired: it is the `Error Context` file Playwright attached to that failure. A log
+  without one falls back to matching the test's file and declaration line, and gets no snapshot
+  when that leaves more than one candidate (another failing test, a second project, a
+  parameterized case), where the newest used to win. A log with neither, from a reporter that
+  prints no failure header, gets no snapshot; Playwright's `list`, `line` and `dot` reporters
+  print both. This applies to the first failure too, in `heal`, `review` and the benchmark.
 
 ## [0.7.0] - 2026-12-05
 

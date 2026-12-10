@@ -45,8 +45,12 @@ def test_a_failed_run_hands_the_next_loop_the_page_it_failed_on(
 
     def run(_path: str) -> tuple[bool, str]:
         # The first step now passes; the dialog it opens fails on its renamed button.
-        _write_context(results, "- dialog:\n  - button: Place order")
-        return False, "Error: locator.click: Timeout 5000ms exceeded."
+        context = _write_context(results, "- dialog:\n  - button: Place order")
+        return False, (
+            "  1) checkout.spec.ts:3:1 › pays ────\n\n"
+            "    Error: locator.click: Timeout 5000ms exceeded.\n\n"
+            f"    Error Context: {context}\n"
+        )
 
     monkeypatch.setattr(test_runner_node, "run_playwright", run)
 
@@ -65,14 +69,48 @@ def test_a_snapshot_from_an_earlier_run_is_never_paired_with_a_new_log(
     monkeypatch.setattr(settings, "test_results_dir", str(results))
     stale = _write_context(results, "- button: Pay")
     os.utime(stale, (1_000_000_000, 1_000_000_000))
-    monkeypatch.setattr(
-        test_runner_node, "run_playwright", lambda _path: (False, "Error: Timeout 5000ms")
+    # The log names `stale` as its own attachment, and the run leaves it untouched, so only
+    # the freshness check can tell it belongs to an earlier failure.
+    stale_log = (
+        "  1) checkout.spec.ts:3:1 › pays ────\n\n"
+        "    Error: locator.click: Timeout 5000ms exceeded.\n\n"
+        f"    Error Context: {stale}\n"
     )
+    monkeypatch.setattr(test_runner_node, "run_playwright", lambda _path: (False, stale_log))
 
     result = test_runner_node.test_runner(_failed_state(tmp_path))
 
     assert result["dom_snapshot"] == ""
     assert result["dom_snapshot_source"] == ""
+
+
+def test_an_unreadable_old_context_never_stops_the_test_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # An old results folder that can be listed but not entered: its context is found, but
+    # stat() is denied. The candidate must still be tested.
+    results = tmp_path / "test-results"
+    monkeypatch.setattr(settings, "test_results_dir", str(results))
+    locked = results / "old-run" / "error-context.md"
+    locked.parent.mkdir(parents=True)
+    locked.write_text("# Page snapshot\n```yaml\n- button: Old\n```\n")
+    real_stat = Path.stat
+
+    def stat(self: Path, *args: object, **kwargs: object) -> os.stat_result:
+        if self.name == "error-context.md" and self.parent.name == "old-run":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_stat(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "stat", stat)
+    runs: list[str] = []
+    monkeypatch.setattr(
+        test_runner_node, "run_playwright", lambda path: (runs.append(path) is None, "")
+    )
+
+    result = test_runner_node.test_runner(_failed_state(tmp_path))
+
+    assert result["is_success"] is True
+    assert len(runs) == 1
 
 
 def test_an_ambiguity_revealed_by_a_later_run_is_reported(
@@ -119,3 +157,5 @@ def test_memory_test_failure_restores_original_source(
     assert result["current_code"] == original
     assert result["loop_count"] == 0
     assert test_file.read_text(encoding="utf-8") == original
+    # The restored code's own failure stays the evidence; the cached selector's run is not it.
+    assert {"error_log", "dom_snapshot", "ambiguous_candidates"}.isdisjoint(result)

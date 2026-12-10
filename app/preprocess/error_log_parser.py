@@ -1,6 +1,7 @@
 """Error Log Parser: distill a full Playwright log into the core failure reason."""
 
 import re
+from dataclasses import dataclass
 
 import structlog
 
@@ -28,6 +29,8 @@ _RECEIVED_RE = re.compile(r"^\s*(Received(?:\s+\w+)?:\s*\S.*)$", re.MULTILINE)
 _RESOLVED_RE = re.compile(r"resolved to \d+ elements?")
 # Cap for each captured single-line signal so element dumps can't blow the context budget.
 _MAX_LINE_CHARS = 200
+# A failure's attachment, e.g. `    Error Context: test-results/a-spec-ts-title/error-context.md`.
+_ERROR_CONTEXT_RE = re.compile(r"^[ \t]*Error Context:[ \t]*(\S.*?)[ \t]*$", re.MULTILINE)
 # A list/line reporter failure header: `  1) tests/a.spec.ts:3:1 › title ───`, optionally with a
 # project prefix (`1) [chromium] › tests/a.spec.ts:3:1 › …`); the path may contain spaces. Its
 # groups are the path and line. Element lines in a strict-mode dump (`    1) <button …> aka …`)
@@ -60,6 +63,28 @@ def first_failure(raw_log: str) -> str:
         if match is not None
     ]
     return raw_log[start : min(ends, default=len(raw_log))]
+
+
+@dataclass(frozen=True)
+class FailureIdentity:
+    """Which test a log's first failure belongs to, for finding that test's page snapshot."""
+
+    # Where the test is declared, from its reporter header (`1) path/spec.ts:3:1 › title`): the
+    # same place its `error-context.md` records as `Location`.
+    line: int | None
+    # Its `Error Context:` attachment as Playwright printed it: the exact file, when present.
+    context: str | None
+
+
+def first_failure_identity(raw_log: str) -> FailureIdentity:
+    """The first failure's declaration line and attachment, each ``None`` if the log lacks it."""
+    block = first_failure(raw_log)
+    header = _HEADER_RE.search(block)
+    context = _ERROR_CONTEXT_RE.search(block)
+    return FailureIdentity(
+        line=int(header.group(2)) if header else None,
+        context=context.group(1) if context else None,
+    )
 
 
 def first_failure_reason(raw_log: str) -> tuple[str, str]:

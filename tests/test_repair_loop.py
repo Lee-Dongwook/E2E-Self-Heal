@@ -231,7 +231,24 @@ def test_guardrail_refusal_json_reports_what_the_ast_lock_rejected(
     assert spec.read_text() == original
 
 
-def test_failed_memory_candidate_falls_back_to_llm_without_spending_a_loop(monkeypatch, tmp_path):
+# How the cached selector's own run failed. A strict-mode violation there belongs to that
+# selector, which is discarded, so it must not turn the fallback into a refusal.
+MEMORY_RUN_STRICT_MODE = (
+    "Error: locator.click: Error: strict mode violation: locator('#memory') resolved to 2 "
+    "elements:\n"
+    "    1) <button id=\"memory\">Pay</button> aka getByRole('button', { name: 'Pay' })\n"
+    "    2) <button id=\"memory\">Pay later</button> aka getByRole('button', { name: 'Pay later' })\n"
+)
+
+
+@pytest.mark.parametrize(
+    "memory_run_log",
+    ["Error: still failing", MEMORY_RUN_STRICT_MODE],
+    ids=["plain-failure", "ambiguous-cached-selector"],
+)
+def test_failed_memory_candidate_falls_back_to_llm_without_spending_a_loop(
+    monkeypatch, tmp_path, memory_run_log
+):
     monkeypatch.setattr(settings, "workspace_root", str(tmp_path))
     monkeypatch.setattr(settings, "sandbox_mode", "strict")
     monkeypatch.setattr(settings, "verify_selectors", False)
@@ -266,7 +283,7 @@ def test_failed_memory_candidate_falls_back_to_llm_without_spending_a_loop(monke
     monkeypatch.setattr(
         runner_node,
         "run_playwright",
-        lambda path: ("#memory" not in pathlib.Path(path).read_text(), "Error: still failing"),
+        lambda path: ("#memory" not in pathlib.Path(path).read_text(), memory_run_log),
     )
     state = _initial_state()
     state["test_script_path"] = str(spec)

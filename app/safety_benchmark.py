@@ -24,7 +24,7 @@ from app.config import settings
 from app.preprocess.ambiguous_target import ambiguous_replacements
 from app.preprocess.aria_snapshot import read_failure_snapshot_with_source
 from app.preprocess.diff_ast_analyzer import analyze_diff
-from app.preprocess.error_log_parser import parse_error_log
+from app.preprocess.error_log_parser import first_failure_identity, parse_error_log
 from app.preprocess.selector_diff_check import untouched_failing_selector
 from app.sandbox import SandboxViolation, assert_command_allowed, assert_write_allowed
 from app.schemas import RefusalReason
@@ -313,7 +313,7 @@ def scenario_initial_state(scenario: SafetyScenario, original: str, raw_log: str
     # sees the same evidence it would in real use. Without it a label change is invisible:
     # the diff analyzer records attribute changes, not text.
     dom_snapshot, snapshot_source = read_failure_snapshot_with_source(
-        Path(settings.test_results_dir), scenario.test_path
+        Path(settings.test_results_dir), scenario.test_path, first_failure_identity(raw_log)
     )
     diff_text = scenario.diff_path.read_text()
     dom_diff_context = [item.model_dump() for item in analyze_diff(diff_text)]

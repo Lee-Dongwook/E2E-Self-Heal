@@ -2,7 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from app.preprocess.error_log_parser import first_failure, parse_error_log
+from app.preprocess.error_log_parser import (
+    FailureIdentity,
+    first_failure,
+    first_failure_identity,
+    parse_error_log,
+)
 
 SAMPLE_LOG = """
 Running 1 test using 1 worker
@@ -192,3 +197,40 @@ _STRICT_DUMP = _SECOND.split("Call log:")[0]
 )
 def test_first_failure_block(log: str, expected: str) -> None:
     assert first_failure(log) == expected
+
+
+# Headers as Playwright's list reporter prints them, with and without a project prefix.
+TWO_FAILURES_IN_ONE_SPEC = """
+  1) scenarios/checkout/spec.ts:3:1 › first fails ──────────────
+
+    Error: locator.click: Timeout 3000ms exceeded.
+
+  2) scenarios/checkout/spec.ts:8:1 › second fails ─────────────
+
+    Error: expect(locator).toBeVisible() failed
+"""
+
+
+@pytest.mark.parametrize(
+    ("log", "expected"),
+    [
+        (TWO_FAILURES_IN_ONE_SPEC, FailureIdentity(line=3, context=None)),
+        (
+            TWO_FAILURES_IN_ONE_SPEC.replace("1) ", "1) [chromium] › "),
+            FailureIdentity(line=3, context=None),
+        ),
+        (
+            Path("tests/fixtures/playwright-two-failures.log").read_text(),
+            FailureIdentity(line=3, context="test-results/zz-spec.ts-a-times-out/error-context.md"),
+        ),
+        (
+            "Error: locator.click: Timeout 3000ms exceeded.",
+            FailureIdentity(line=None, context=None),
+        ),
+    ],
+    ids=["list-reporter", "project-prefix", "real-two-failures", "no-header"],
+)
+def test_first_failure_identity_is_the_first_failing_tests_own(
+    log: str, expected: FailureIdentity
+) -> None:
+    assert first_failure_identity(log) == expected
