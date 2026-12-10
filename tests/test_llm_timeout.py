@@ -87,7 +87,7 @@ def _configure(monkeypatch: pytest.MonkeyPatch, provider: str, base_url: str) ->
     monkeypatch.setattr(settings, "llm_timeout_seconds", TIMEOUT_SECONDS)
 
 
-@pytest.mark.parametrize("provider", ["nvidia", "openai", "orcarouter", "ollama"])
+@pytest.mark.parametrize("provider", ["nvidia", "openai", "orcarouter", "nodecode", "ollama"])
 def test_a_silent_provider_times_out_after_one_request(
     provider: llm.LLMProvider, silent_server: SilentServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
