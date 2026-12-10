@@ -104,6 +104,12 @@ are comparable run for run; only the wall clock changes.
   parallel run measures the same working tree a sequential one would.
 - **Worker output** (structured logs, Playwright output) goes to one log file per worker instead of
   the terminal, where it would interleave. The directory is printed when the run starts.
+- **The copies are deleted** when the run ends, and a run that was killed (`kill -9`, out of
+  memory) leaves its copies behind only until the next parallel run starts, which removes them.
+  It removes a directory only when the OS lock its run and workers held is free, so a run still
+  going elsewhere on the machine keeps its copies, and worker log directories are never touched.
+  Copies left by earlier versions (`e2e-healer-safety-*` directories without the `-copies-` part)
+  are not recognized; delete them by hand.
 - **Model calls run `N` at a time.** Mind the provider's rate limit. On a free NVIDIA developer
   key, `--jobs 4` with the default model got `429 Too Many Requests` on almost every call, and each
   scenario ended as `error`; use `--jobs 1` there, or set `E2E_HEALER_LLM_REQUESTS_PER_MINUTE` to

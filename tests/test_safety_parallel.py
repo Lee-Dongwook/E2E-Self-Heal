@@ -3,6 +3,9 @@
 import json
 import os
 import subprocess
+import sys
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -15,7 +18,14 @@ from app.safety_benchmark import (
     discover_safety_scenarios,
     execute_prepared_scenario,
 )
-from app.safety_parallel import ParallelSetupError, run_parallel_safety_benchmark
+from app.safety_parallel import (
+    COPIES_PREFIX,
+    ParallelSetupError,
+    run_parallel_safety_benchmark,
+    sweep_abandoned_copies,
+)
+
+_OWNER_LOCK = ".e2e-healer-owner.lock"
 
 # Every scenario rewrites the same line differently, so two of them applied to one tree at the
 # same time would conflict. Only isolated copies let them run concurrently.
@@ -62,6 +72,105 @@ def _seen_by_worker(scenario: SafetyScenario) -> SafetyScenarioResult:
 
 def _break_and_look(scenario: SafetyScenario) -> SafetyScenarioResult:
     return execute_prepared_scenario(scenario, _seen_by_worker)
+
+
+def _sweep_from_inside(scenario: SafetyScenario) -> SafetyScenarioResult:
+    """Sweep while this run is live, and report what was removed and whether the copy survived."""
+    removed = sweep_abandoned_copies(Path(tempfile.gettempdir()))
+    return SafetyScenarioResult(
+        name=scenario.name,
+        scenario_class=scenario.scenario_class,
+        expected_outcome=scenario.expected_outcome,
+        actual_outcome=ActualOutcome.REPAIR,
+        latency_seconds=0,
+        error=f"{removed}|{scenario.test_path.exists()}",
+    )
+
+
+def _abandoned_copy(temp_root: Path, name: str) -> Path:
+    copy = temp_root / f"{COPIES_PREFIX}{name}"
+    (copy / "worker-0").mkdir(parents=True)
+    (copy / "worker-0" / "app.txt").write_text("old\n")
+    (copy / _OWNER_LOCK).write_text("")
+    return copy
+
+
+@pytest.fixture
+def holder() -> Iterator[list[subprocess.Popen[str]]]:
+    """Processes that hold an owner lock shared, like a live run; killed at the end."""
+    processes: list[subprocess.Popen[str]] = []
+    yield processes
+    for process in processes:
+        process.kill()
+        process.wait()
+
+
+def _hold_shared(lock: Path, holder: list[subprocess.Popen[str]]) -> subprocess.Popen[str]:
+    code = (
+        "import fcntl, os, sys, time\n"
+        f"fd = os.open({str(lock)!r}, os.O_RDWR)\n"
+        "fcntl.flock(fd, fcntl.LOCK_SH)\n"
+        "print('locked', flush=True)\n"
+        "time.sleep(120)\n"
+    )
+    process = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    holder.append(process)
+    assert process.stdout is not None and process.stdout.readline().strip() == "locked"
+    return process
+
+
+def test_a_killed_runs_copies_are_swept_only_once_it_is_gone(
+    tmp_path: Path, holder: list[subprocess.Popen[str]]
+) -> None:
+    copy = _abandoned_copy(tmp_path, "run")
+    run = _hold_shared(copy / _OWNER_LOCK, holder)
+
+    assert sweep_abandoned_copies(tmp_path) == 0
+    assert copy.is_dir()
+
+    run.kill()  # SIGKILL: no cleanup code runs, only the OS releases the lock
+    run.wait()
+
+    assert sweep_abandoned_copies(tmp_path) == 1
+    assert not copy.exists()
+
+
+def test_logs_and_unmarked_directories_are_never_swept(tmp_path: Path) -> None:
+    logs = tmp_path / "e2e-healer-safety-logs-abc"
+    logs.mkdir()
+    (logs / "worker-0.log").write_text("kept for diagnosis\n")
+    unmarked = tmp_path / f"{COPIES_PREFIX}nolock"
+    unmarked.mkdir()
+    target = _abandoned_copy(tmp_path / "elsewhere", "target")
+    (tmp_path / f"{COPIES_PREFIX}link").symlink_to(target)
+
+    assert sweep_abandoned_copies(tmp_path) == 0
+    assert (logs / "worker-0.log").read_text() == "kept for diagnosis\n"
+    assert unmarked.is_dir()
+    assert (target / "worker-0" / "app.txt").exists()
+
+
+def test_a_run_sweeps_abandoned_copies_but_never_its_own_while_it_runs(
+    project: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    temp_root = tmp_path_factory.mktemp("tmp")
+    monkeypatch.setenv("TMPDIR", str(temp_root))  # the spawned workers read it too
+    monkeypatch.setattr(tempfile, "tempdir", None)
+    abandoned = _abandoned_copy(temp_root, "killed-earlier")
+
+    report = run_parallel_safety_benchmark(
+        discover_safety_scenarios(Path("scenarios")),
+        jobs=2,
+        log_dir=tmp_path_factory.mktemp("logs"),
+        executor=_sweep_from_inside,
+    )
+
+    assert not abandoned.exists()  # swept when the run started
+    # Every worker swept mid-run: nothing was removed, and each one's copy was still there.
+    assert {result.error for result in report.results} == {"0|True"}
+    assert not list(temp_root.glob(f"{COPIES_PREFIX}*"))  # its own copies went at the end
 
 
 _CREDENTIAL = "nvapi-WORKERLOG0123456789abcdef"

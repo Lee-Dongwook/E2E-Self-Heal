@@ -27,6 +27,13 @@ All notable changes to this project are documented here. The format is based on
   with a merge commit so the tagged commit lands on `main` unchanged.
 
 ### Fixed
+- **Project copies left by a killed parallel safety benchmark are cleaned up** (#459). A
+  `--jobs` run deletes its copies on exit, but a run killed outright (`kill -9`, out of memory)
+  left them in the temp directory forever. Copies now live in an `e2e-healer-safety-copies-`
+  directory whose owner lock the run and each worker hold while alive, and the next parallel run
+  deletes any whose lock is free. A copy still in use by a live run is never deleted, nor are
+  worker log directories. Copies from earlier versions (`e2e-healer-safety-*` without
+  `-copies-`) aren't recognized and have to be deleted by hand once.
 - **Each repair loop plans with the evidence of the run that just failed** (#511). The page
   snapshot and the ambiguous-target check were computed once, before the first loop: after a
   partial fix, the next diagnosis paired the new failure's log with the first failure's page,
