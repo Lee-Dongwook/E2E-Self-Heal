@@ -1,5 +1,6 @@
 """The parallel safety benchmark: isolated project copies, one per worker process."""
 
+import fcntl
 import json
 import os
 import subprocess
@@ -11,6 +12,7 @@ from pathlib import Path
 import pytest
 import structlog
 
+import app.safety_parallel as parallel_module
 from app.safety_benchmark import (
     ActualOutcome,
     SafetyScenario,
@@ -148,6 +150,40 @@ def test_logs_and_unmarked_directories_are_never_swept(tmp_path: Path) -> None:
     assert (logs / "worker-0.log").read_text() == "kept for diagnosis\n"
     assert unmarked.is_dir()
     assert (target / "worker-0" / "app.txt").exists()
+
+
+def test_a_sweep_during_startup_never_deletes_the_new_runs_copies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Another run sweeps at the worst moments: after the copies directory exists but before
+    # its owner lock is held, and after it is held but before the marker is published.
+    base = tmp_path / f"{COPIES_PREFIX}starting"
+    base.mkdir()
+    swept: list[int] = []
+    real_flock, real_replace = fcntl.flock, os.replace
+
+    def flock(descriptor: int, operation: int) -> None:
+        if operation == fcntl.LOCK_SH:
+            swept.append(sweep_abandoned_copies(tmp_path))
+        real_flock(descriptor, operation)
+
+    def replace(source: str | Path, destination: str | Path) -> None:
+        swept.append(sweep_abandoned_copies(tmp_path))
+        real_replace(source, destination)
+
+    monkeypatch.setattr(fcntl, "flock", flock)
+    monkeypatch.setattr(os, "replace", replace)
+
+    descriptor, marker = parallel_module._claim_copies_dir(base)
+    monkeypatch.undo()
+
+    try:
+        assert swept == [0, 0]
+        assert marker.is_file()
+        assert sweep_abandoned_copies(tmp_path) == 0  # published, and locked from the start
+        assert base.is_dir()
+    finally:
+        os.close(descriptor)
 
 
 def test_a_run_sweeps_abandoned_copies_but_never_its_own_while_it_runs(

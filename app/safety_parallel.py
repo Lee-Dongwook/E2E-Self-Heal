@@ -151,11 +151,30 @@ _WORKER_OWNER_LOCK: list[int] = []
 
 
 def _hold_owner_lock(lock_path: Path) -> int:
-    """Take a shared lock on ``lock_path``, held until the descriptor closes or the process ends."""
-    descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    """Take a shared lock on the published ``lock_path``, held until this process ends.
+
+    The file must already exist: only :func:`_claim_copies_dir` creates it, already locked.
+    """
+    descriptor = os.open(lock_path, os.O_RDONLY | os.O_NOFOLLOW)
     if fcntl is not None:
         fcntl.flock(descriptor, fcntl.LOCK_SH)
     return descriptor
+
+
+def _claim_copies_dir(base: Path) -> tuple[int, Path]:
+    """Lock ``base``'s owner file before any sweep can see it, and return the lock and its path.
+
+    The lock is taken on a staging file the sweep ignores, then the file is renamed to the
+    marker name in one step. A flock belongs to the file, not its name, so the marker is
+    locked from the moment it is visible: a concurrent sweep can never find it free.
+    """
+    staging = base / f"{_OWNER_LOCK}.staging"
+    descriptor = os.open(staging, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    if fcntl is not None:
+        fcntl.flock(descriptor, fcntl.LOCK_SH)
+    marker = base / _OWNER_LOCK
+    os.replace(staging, marker)
+    return descriptor, marker
 
 
 def sweep_abandoned_copies(temp_root: Path) -> int:
@@ -268,8 +287,7 @@ def run_parallel_safety_benchmark(
     # Copies of earlier runs that were killed before they could clean up.
     sweep_abandoned_copies(Path(tempfile.gettempdir()))
     base = Path(tempfile.mkdtemp(prefix=COPIES_PREFIX))
-    owner_lock = base / _OWNER_LOCK
-    owner = _hold_owner_lock(owner_lock)
+    owner, owner_lock = _claim_copies_dir(base)
     context = multiprocessing.get_context("spawn")
     slots: Queue[WorkerSlot] = context.Queue()
     try:
