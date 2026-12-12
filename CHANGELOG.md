@@ -33,6 +33,11 @@ All notable changes to this project are documented here. The format is based on
   with a merge commit so the tagged commit lands on `main` unchanged.
 
 ### Fixed
+- **The product API accepts authenticated uploads** (#353). Its GitHub Actions OIDC authentication
+  (#370) was merged into a stacked branch two minutes after that branch's own pull request had
+  merged, so it never reached `main`: `POST /v1/runs` rejected every upload with 403 while the
+  Action and docs described OIDC uploads. It is on `main` now. Set `PRODUCT_API_OIDC_AUDIENCE`
+  to the Action's `upload-url`, which the Action requests as the token's audience.
 - **Project copies left by a killed parallel safety benchmark are cleaned up** (#459). A
   `--jobs` run deletes its copies on exit, but a run killed outright (`kill -9`, out of memory)
   left them in the temp directory forever. Copies now live in an `e2e-healer-safety-copies-`
