@@ -45,7 +45,9 @@ def test_non_nvidia_provider_ignores_legacy_fields():
     assert settings.llm_model == "gpt-4o-mini"
 
 
-@pytest.mark.parametrize("provider", ["nvidia", "openai", "anthropic", "ollama", "orcarouter"])
+@pytest.mark.parametrize(
+    "provider", ["nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter", "nodecode"]
+)
 def test_known_providers_are_accepted(provider):
     assert make_settings(llm_provider=provider, llm_model="test-model").llm_provider == provider
 
@@ -158,6 +160,50 @@ def test_orcarouter_standard_environment_variables_are_supported(monkeypatch):
 
     assert settings.llm_api_key == "router-key"
     assert settings.llm_base_url == "https://router.example.com/v1"
+
+
+def test_nodecode_specific_settings_map_to_generic_fields():
+    settings = make_settings(
+        llm_provider="nodecode",
+        nodecode_api_key="sk-nc-test-key",
+    )
+
+    assert settings.llm_api_key == "sk-nc-test-key"
+    assert settings.llm_base_url == "https://api.nodecode.ai/v1"
+    assert settings.llm_model == "nodecode-cyber-v1"
+
+
+def test_nodecode_generic_settings_override_specific_fields():
+    settings = make_settings(
+        llm_provider="nodecode",
+        llm_api_key="generic-key",
+        llm_base_url="https://proxy.example.com/v1",
+        llm_model="custom-model",
+        nodecode_api_key="sk-nc-ignored",
+        nodecode_base_url="https://ignored.example.com/v1",
+        nodecode_model="ignored-model",
+    )
+
+    assert settings.llm_api_key == "generic-key"
+    assert settings.llm_base_url == "https://proxy.example.com/v1"
+    assert settings.llm_model == "custom-model"
+
+
+def test_nodecode_standard_environment_variables_are_supported(monkeypatch):
+    monkeypatch.setenv("NODECODE_API_KEY", "sk-nc-env-key")
+    monkeypatch.setenv("NODECODE_BASE_URL", "https://nodecode.example.com/v1")
+    monkeypatch.setenv("NODECODE_MODEL", "nodecode-cyber-v1")
+
+    settings = make_settings(llm_provider="nodecode")
+
+    assert settings.llm_api_key == "sk-nc-env-key"
+    assert settings.llm_base_url == "https://nodecode.example.com/v1"
+    assert settings.llm_model == "nodecode-cyber-v1"
+
+
+def test_nodecode_blank_model_override_is_rejected():
+    with pytest.raises(ValidationError, match="llm_model"):
+        make_settings(llm_provider="nodecode", llm_model="   ")
 
 
 # --- redaction boundary configuration (#377) ----------------------------------------------

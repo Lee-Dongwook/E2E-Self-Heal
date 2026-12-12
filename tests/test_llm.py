@@ -69,6 +69,44 @@ def test_orcarouter_missing_key_raises(monkeypatch):
         llm._build_chat_model("orcarouter")
 
 
+def test_factory_builds_nodecode_openai_compatible_client(monkeypatch):
+    monkeypatch.setattr(settings, "llm_provider", "nodecode")
+    monkeypatch.setattr(settings, "llm_api_key", "sk-nc-test-key")
+    monkeypatch.setattr(settings, "llm_base_url", "https://api.nodecode.ai/v1")
+    monkeypatch.setattr(settings, "llm_model", "nodecode-cyber-v1")
+
+    model = llm._build_chat_model("nodecode")
+
+    assert isinstance(model, ChatOpenAI)
+    assert model.model_name == "nodecode-cyber-v1"
+    assert str(model.openai_api_base) == "https://api.nodecode.ai/v1"
+
+
+def test_nodecode_missing_key_raises(monkeypatch):
+    monkeypatch.setattr(settings, "llm_provider", "nodecode")
+    monkeypatch.setattr(settings, "llm_api_key", "")
+    monkeypatch.setattr(settings, "llm_model", "nodecode-cyber-v1")
+
+    with pytest.raises(RuntimeError, match="E2E_HEALER_LLM_API_KEY"):
+        llm._build_chat_model("nodecode")
+
+
+def test_nodecode_client_uses_strict_json_schema(monkeypatch):
+    llm._get_client.cache_clear()
+    try:
+        monkeypatch.setattr(settings, "llm_provider", "nodecode")
+        monkeypatch.setattr(settings, "llm_api_key", "sk-nc-test-key")
+        monkeypatch.setattr(settings, "llm_base_url", "https://api.nodecode.ai/v1")
+        monkeypatch.setattr(settings, "llm_model", "nodecode-cyber-v1")
+
+        client = llm._get_client()
+
+        assert isinstance(client, llm.LangChainClient)
+        assert client._structured_kwargs == llm._STRICT_JSON_SCHEMA
+    finally:
+        llm._get_client.cache_clear()
+
+
 def test_factory_builds_anthropic_client(monkeypatch):
     monkeypatch.setattr(settings, "llm_provider", "anthropic")
     monkeypatch.setattr(settings, "llm_api_key", "test-key")
@@ -498,6 +536,8 @@ def test_a_configured_secret_never_reaches_the_provider_request(monkeypatch):
         ("deepseek", "", "https://api.deepseek.com"),
         ("nvidia", "", "https://integrate.api.nvidia.com/v1"),
         ("orcarouter", "", "https://api.orcarouter.ai/v1"),
+        ("nodecode", "", "https://api.nodecode.ai/v1"),
+        ("nodecode", "https://proxy.example.com/v1", "https://proxy.example.com/v1"),
     ],
 )
 def test_resolved_endpoint_reports_what_the_client_actually_uses(

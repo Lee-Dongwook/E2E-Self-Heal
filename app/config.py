@@ -5,7 +5,9 @@ from typing import Literal
 from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-LLMProvider = Literal["nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter"]
+LLMProvider = Literal[
+    "nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter", "nodecode"
+]
 # Mirrors app.shadow.redaction.MIN_CONFIGURED_SECRET_LENGTH; duplicated so configuration
 # validation does not import the redaction module (which imports these settings).
 MIN_SENSITIVE_VALUE_LENGTH = 4
@@ -21,7 +23,9 @@ class Settings(BaseSettings):
     # are mapped onto the generic ones when provider=nvidia.
     llm_provider: LLMProvider = Field(
         default="nvidia",
-        description="LLM backend: nvidia | openai | anthropic | ollama | deepseek | orcarouter",
+        description=(
+            "LLM backend: nvidia | openai | anthropic | ollama | deepseek | orcarouter | nodecode"
+        ),
     )
     llm_api_key: str = Field(default="", description="API key for the selected provider")
     llm_base_url: str = Field(
@@ -76,6 +80,23 @@ class Settings(BaseSettings):
         default="https://api.orcarouter.ai/v1",
         validation_alias=AliasChoices("ORCAROUTER_BASE_URL", "E2E_HEALER_ORCAROUTER_BASE_URL"),
         description="OrcaRouter OpenAI-compatible endpoint",
+    )
+    # Nodecode's own standard variable names, mapped onto the generic settings only when it
+    # is selected.
+    nodecode_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("NODECODE_API_KEY", "E2E_HEALER_NODECODE_API_KEY"),
+        description="Nodecode API key (used only when llm_provider=nodecode)",
+    )
+    nodecode_base_url: str = Field(
+        default="https://api.nodecode.ai/v1",
+        validation_alias=AliasChoices("NODECODE_BASE_URL", "E2E_HEALER_NODECODE_BASE_URL"),
+        description="Nodecode OpenAI-compatible endpoint",
+    )
+    nodecode_model: str = Field(
+        default="nodecode-cyber-v1",
+        validation_alias=AliasChoices("NODECODE_MODEL", "E2E_HEALER_NODECODE_MODEL"),
+        description="Nodecode Cyber v1 model (used only when llm_provider=nodecode)",
     )
     # Redaction boundary: these values are replaced in prompts, structured logs, and the evidence
     # bundle, on top of the built-in credential patterns. Environment variables are resolved by
@@ -177,6 +198,13 @@ class Settings(BaseSettings):
                 self.llm_api_key = self.orcarouter_api_key
             if "llm_base_url" not in explicit:
                 self.llm_base_url = self.orcarouter_base_url
+        elif self.llm_provider == "nodecode":
+            if "llm_api_key" not in explicit and self.nodecode_api_key:
+                self.llm_api_key = self.nodecode_api_key
+            if "llm_base_url" not in explicit:
+                self.llm_base_url = self.nodecode_base_url
+            if "llm_model" not in explicit:
+                self.llm_model = self.nodecode_model
         return self
 
     @model_validator(mode="after")
