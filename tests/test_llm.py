@@ -4,6 +4,10 @@ Also covers the provider-agnostic factory: the right chat model is built from
 ``settings.llm_provider`` and a missing key fails loudly for key-requiring providers.
 """
 
+import json
+import threading
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, ClassVar, TypedDict, cast
 
 import pytest
@@ -15,7 +19,7 @@ from pydantic import SecretStr
 from app import llm
 from app.config import settings
 from app.nodes.diagnoser import diagnoser
-from app.schemas import DiagnosisVerdict
+from app.schemas import DiagnosisVerdict, PatchOutput
 from tests.factories import make_state
 
 
@@ -91,20 +95,68 @@ def test_nodecode_missing_key_raises(monkeypatch):
         llm._build_chat_model("nodecode")
 
 
-def test_nodecode_client_uses_the_default_structured_output_method(monkeypatch):
+@pytest.fixture
+def recorded_requests() -> Iterator[tuple[str, list[dict[str, Any]]]]:
+    """A local OpenAI-compatible endpoint that records each request body and answers validly."""
+    bodies: list[dict[str, Any]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            bodies.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            answer = {
+                "id": "x",
+                "object": "chat.completion",
+                "created": 0,
+                "model": "m",
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "stop",
+                        "message": {"role": "assistant", "content": '{"instructions": []}'},
+                    }
+                ],
+            }
+            payload = json.dumps(answer).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return None
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/v1", bodies
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.parametrize("provider", ["orcarouter", "nodecode"])
+def test_openai_compatible_providers_send_a_strict_json_schema(
+    monkeypatch: pytest.MonkeyPatch,
+    recorded_requests: tuple[str, list[dict[str, Any]]],
+    provider: str,
+) -> None:
+    # What the provider docs promise is what goes over the wire. A langchain-openai upgrade
+    # that changed its default structured-output method would change this request too.
+    base_url, bodies = recorded_requests
     llm._get_client.cache_clear()
     try:
-        monkeypatch.setattr(settings, "llm_provider", "nodecode")
-        monkeypatch.setattr(settings, "llm_api_key", "sk-nc-test-key")
-        monkeypatch.setattr(settings, "llm_base_url", "https://api.nodecode.ai/v1")
-        monkeypatch.setattr(settings, "llm_model", "nodecode-cyber-v1")
+        monkeypatch.setattr(settings, "llm_provider", provider)
+        monkeypatch.setattr(settings, "llm_api_key", "test-key")
+        monkeypatch.setattr(settings, "llm_base_url", base_url)
+        monkeypatch.setattr(settings, "llm_model", "m")
 
-        client = llm._get_client()
-
-        assert isinstance(client, llm.LangChainClient)
-        assert client._structured_kwargs == {}
+        llm._get_client().structured("system", "user", PatchOutput)
     finally:
         llm._get_client.cache_clear()
+
+    (body,) = bodies
+    assert body["response_format"]["type"] == "json_schema"
+    assert body["response_format"]["json_schema"]["strict"] is True
 
 
 def test_factory_builds_anthropic_client(monkeypatch):

@@ -322,8 +322,8 @@ changes.
 | `anthropic`  | `ai-driven-e2e[anthropic]` | `E2E_HEALER_LLM_API_KEY` **or** `ANTHROPIC_API_KEY`   | tool-use                      | No OpenAI `response_format`; schema enforced via Claude tool-use.               |
 | `ollama`     | `ai-driven-e2e[ollama]`    | none (local)                                          | native JSON-schema `format`   | Fully offline; smaller models are less reliable at strict JSON.                 |
 | `deepseek`   | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `DEEPSEEK_API_KEY`    | Responses API `json_schema`   | Stateless Responses API; default `deepseek-v4-flash`.                           |
-| `orcarouter` | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `ORCAROUTER_API_KEY`  | LangChain default             | OpenAI-compatible endpoint; default base URL is `https://api.orcarouter.ai/v1`. |
-| `nodecode`   | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `NODECODE_API_KEY`    | LangChain default             | [Nodecode Cyber v1](https://nodecode.ai/docs/cyber) OpenAI-compatible endpoint; defaults to `https://api.nodecode.ai/v1` and `nodecode-cyber-v1`. |
+| `orcarouter` | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `ORCAROUTER_API_KEY`  | strict `json_schema` (LangChain default) | OpenAI-compatible endpoint; default base URL is `https://api.orcarouter.ai/v1`. |
+| `nodecode`   | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `NODECODE_API_KEY`    | strict `json_schema` (LangChain default) | [Nodecode Cyber v1](https://nodecode.ai/docs/cyber) OpenAI-compatible endpoint; defaults to `https://api.nodecode.ai/v1` and `nodecode-cyber-v1`. |
 
 All providers read the generic `E2E_HEALER_LLM_MODEL` / `E2E_HEALER_LLM_MAX_TOKENS` /
 `E2E_HEALER_LLM_BASE_URL`. On a structured-output parse failure the engine retries
@@ -378,7 +378,7 @@ E2E_HEALER_LLM_MODEL=your_structured_output_model
 
 ### Using Nodecode
 
-[Nodecode](https://nodecode.ai/docs/cyber) is an optional OpenAI-compatible provider running Cyber v1 with [memory-only zero data retention](https://nodecode.ai/zero-data-retention). Select it explicitly; it never changes the default NVIDIA configuration. Supply either the generic `E2E_HEALER_LLM_API_KEY` or `NODECODE_API_KEY` (`sk-nc-...`). `NODECODE_BASE_URL` defaults to `https://api.nodecode.ai/v1` and `NODECODE_MODEL` defaults to `nodecode-cyber-v1`, both overridable via the generic `E2E_HEALER_LLM_*` variables. Structured outputs use LangChain's default method, as for OrcaRouter.
+[Nodecode](https://nodecode.ai/docs/cyber) is an optional OpenAI-compatible provider running Cyber v1 with [memory-only zero data retention](https://nodecode.ai/zero-data-retention). Select it explicitly; it never changes the default NVIDIA configuration. Supply either the generic `E2E_HEALER_LLM_API_KEY` or `NODECODE_API_KEY` (`sk-nc-...`). `NODECODE_BASE_URL` defaults to `https://api.nodecode.ai/v1` and `NODECODE_MODEL` defaults to `nodecode-cyber-v1`, both overridable via the generic `E2E_HEALER_LLM_*` variables. Structured calls send a strict `json_schema` response format, as for every OpenAI-compatible provider; the contributor reports Nodecode accepts it, but the maintainers have not run it.
 
 ```bash
 E2E_HEALER_LLM_PROVIDER=nodecode

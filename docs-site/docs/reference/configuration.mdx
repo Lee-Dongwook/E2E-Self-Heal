@@ -25,8 +25,8 @@ existing setups need no changes.
 | `anthropic` | `ai-driven-e2e[anthropic]` | `E2E_HEALER_LLM_API_KEY` or `ANTHROPIC_API_KEY` | tool-use | No configurable endpoint; schema enforced through Claude tool-use. |
 | `ollama` | `ai-driven-e2e[ollama]` | none (local) | native JSON-schema `format` | Fully offline; default endpoint `http://localhost:11434`. |
 | `deepseek` | built-in | `E2E_HEALER_LLM_API_KEY` or `DEEPSEEK_API_KEY` | Responses API `json_schema` | Stateless Responses API; `deepseek-v4-flash` only at the default endpoint. |
-| `orcarouter` | built-in | `E2E_HEALER_LLM_API_KEY` or `ORCAROUTER_API_KEY` | LangChain default | Default endpoint `https://api.orcarouter.ai/v1`. |
-| `nodecode` | built-in | `E2E_HEALER_LLM_API_KEY` or `NODECODE_API_KEY` | LangChain default | [Nodecode Cyber v1](https://nodecode.ai/docs/cyber); defaults to `https://api.nodecode.ai/v1` and `nodecode-cyber-v1`. |
+| `orcarouter` | built-in | `E2E_HEALER_LLM_API_KEY` or `ORCAROUTER_API_KEY` | strict `json_schema` (LangChain default) | Default endpoint `https://api.orcarouter.ai/v1`. |
+| `nodecode` | built-in | `E2E_HEALER_LLM_API_KEY` or `NODECODE_API_KEY` | strict `json_schema` (LangChain default) | [Nodecode Cyber v1](https://nodecode.ai/docs/cyber); defaults to `https://api.nodecode.ai/v1` and `nodecode-cyber-v1`. |
 
 `E2E_HEALER_LLM_PROVIDER` is a closed set; any other value is rejected at load. On a
 structured-output parse failure the engine retries with tenacity, then falls back to the Patch
