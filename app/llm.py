@@ -69,10 +69,10 @@ _DEEPSEEK_DEFAULT_BASE_URL = "https://api.deepseek.com"
 _DEEPSEEK_DEFAULT_MODEL = "deepseek-v4-flash"
 
 # OpenAI's native Structured Outputs: strict json_schema guarantees the response matches the
-# requested schema. Other backends fall back to their default method.
+# requested schema. Providers on this list pass it explicitly; the other ChatOpenAI-based ones
+# (orcarouter, nodecode) send the same strict json_schema request anyway, because it is
+# langchain-openai's default method. Off the list, only non-OpenAI clients behave differently.
 _STRICT_JSON_SCHEMA: dict[str, Any] = {"method": "json_schema", "strict": True}
-# Only providers whose endpoint is known to accept a strict `json_schema` response_format: on
-# one that rejects it, every structured call fails.
 _STRICT_SCHEMA_PROVIDERS: frozenset[str] = frozenset({"openai", "nvidia"})
 
 
