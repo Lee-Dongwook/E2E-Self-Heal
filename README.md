@@ -215,7 +215,7 @@ cp .env.example .env    # set E2E_HEALER_LLM_API_KEY (or your provider's key)
 e2e-healer tests/login.spec.ts
 ```
 
-Works with **NVIDIA NIM (default), OpenAI, Anthropic (Claude), DeepSeek, OrcaRouter, Nodecode, or a local Ollama model** -
+Works with **NVIDIA NIM (default), OpenAI, Anthropic (Claude), DeepSeek, OrcaRouter, Nodecode, or a local Ollama model** —
 see [Configuration](#configuration) to pick one. For the default, get a free NVIDIA NIM API
 key at [build.nvidia.com](https://build.nvidia.com/) (default model `minimaxai/minimax-m3.1-flash`).
 
@@ -323,7 +323,7 @@ changes.
 | `ollama`     | `ai-driven-e2e[ollama]`    | none (local)                                          | native JSON-schema `format`   | Fully offline; smaller models are less reliable at strict JSON.                 |
 | `deepseek`   | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `DEEPSEEK_API_KEY`    | Responses API `json_schema`   | Stateless Responses API; default `deepseek-v4-flash`.                           |
 | `orcarouter` | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `ORCAROUTER_API_KEY`  | LangChain default             | OpenAI-compatible endpoint; default base URL is `https://api.orcarouter.ai/v1`. |
-| `nodecode`   | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `NODECODE_API_KEY`    | strict `json_schema`          | [Nodecode Cyber v1](https://nodecode.ai/docs/cyber) OpenAI-compatible endpoint; defaults to `https://api.nodecode.ai/v1` and `nodecode-cyber-v1`. |
+| `nodecode`   | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `NODECODE_API_KEY`    | LangChain default             | [Nodecode Cyber v1](https://nodecode.ai/docs/cyber) OpenAI-compatible endpoint; defaults to `https://api.nodecode.ai/v1` and `nodecode-cyber-v1`. |
 
 All providers read the generic `E2E_HEALER_LLM_MODEL` / `E2E_HEALER_LLM_MAX_TOKENS` /
 `E2E_HEALER_LLM_BASE_URL`. On a structured-output parse failure the engine retries
@@ -378,7 +378,7 @@ E2E_HEALER_LLM_MODEL=your_structured_output_model
 
 ### Using Nodecode
 
-[Nodecode](https://nodecode.ai/docs/cyber) is an optional OpenAI-compatible provider running Cyber v1 with native strict JSON-schema structured outputs and [memory-only zero data retention](https://nodecode.ai/zero-data-retention). Select it explicitly; it never changes the default NVIDIA configuration. Supply either the generic `E2E_HEALER_LLM_API_KEY` or `NODECODE_API_KEY` (`sk-nc-...`). `NODECODE_BASE_URL` defaults to `https://api.nodecode.ai/v1` and `NODECODE_MODEL` defaults to `nodecode-cyber-v1`, both overridable via the generic `E2E_HEALER_LLM_*` variables.
+[Nodecode](https://nodecode.ai/docs/cyber) is an optional OpenAI-compatible provider running Cyber v1 with [memory-only zero data retention](https://nodecode.ai/zero-data-retention). Select it explicitly; it never changes the default NVIDIA configuration. Supply either the generic `E2E_HEALER_LLM_API_KEY` or `NODECODE_API_KEY` (`sk-nc-...`). `NODECODE_BASE_URL` defaults to `https://api.nodecode.ai/v1` and `NODECODE_MODEL` defaults to `nodecode-cyber-v1`, both overridable via the generic `E2E_HEALER_LLM_*` variables. Structured outputs use LangChain's default method, as for OrcaRouter.
 
 ```bash
 E2E_HEALER_LLM_PROVIDER=nodecode
@@ -472,7 +472,7 @@ PY
 | `E2E_HEALER_NVIDIA_MAX_TOKENS` | `4096`                                | Completion token cap (legacy)                                                    |
 | `ORCAROUTER_API_KEY`           | —                                     | OrcaRouter API key (used when provider is `orcarouter`)                          |
 | `ORCAROUTER_BASE_URL`          | `https://api.orcarouter.ai/v1`        | OrcaRouter OpenAI-compatible endpoint                                            |
-| `NODECODE_API_KEY`             | -                                     | Nodecode API key (used when provider is `nodecode`)                              |
+| `NODECODE_API_KEY`             | —                                     | Nodecode API key (used when provider is `nodecode`)                              |
 | `NODECODE_BASE_URL`            | `https://api.nodecode.ai/v1`          | Nodecode OpenAI-compatible endpoint                                              |
 | `NODECODE_MODEL`               | `nodecode-cyber-v1`                   | Nodecode default model (used when provider is `nodecode`)                        |
 | `E2E_HEALER_MAX_LOOPS`         | `3`                                   | Repair loop cap                                                                  |

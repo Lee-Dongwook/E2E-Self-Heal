@@ -71,7 +71,9 @@ _DEEPSEEK_DEFAULT_MODEL = "deepseek-v4-flash"
 # OpenAI's native Structured Outputs: strict json_schema guarantees the response matches the
 # requested schema. Other backends fall back to their default method.
 _STRICT_JSON_SCHEMA: dict[str, Any] = {"method": "json_schema", "strict": True}
-_STRICT_SCHEMA_PROVIDERS: frozenset[str] = frozenset({"openai", "nvidia", "nodecode"})
+# Only providers whose endpoint is known to accept a strict `json_schema` response_format: on
+# one that rejects it, every structured call fails.
+_STRICT_SCHEMA_PROVIDERS: frozenset[str] = frozenset({"openai", "nvidia"})
 
 
 class OutputLimitReached(ValueError):

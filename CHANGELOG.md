@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **Nodecode is an optional LLM provider** (#520, contributed by @ThomShark).
+  `E2E_HEALER_LLM_PROVIDER=nodecode` with `NODECODE_API_KEY` (or the generic
+  `E2E_HEALER_LLM_*` settings) calls Nodecode's OpenAI-compatible endpoint, by default
+  `https://api.nodecode.ai/v1` with `nodecode-cyber-v1`. Structured outputs use LangChain's
+  default method: Nodecode doesn't document strict `json_schema` support, and the maintainers
+  have not run it. The default NVIDIA setup is unchanged.
 - **`e2e-healer architecture-benchmark` compares the repair graph with a one-shot baseline**
   (#376). The baseline makes one model proposal from the Diagnoser's evidence and checks it with
   one test run, under the graph's guardrails (architecture boundary, patch scope gates, AST lock)
