@@ -6,7 +6,6 @@ from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
 DEFAULT_BASE_URL = "https://api.nodecode.ai/v1"
-DEFAULT_MODEL = "nodecode-cyber-v1"
 
 
 @dataclass(frozen=True)

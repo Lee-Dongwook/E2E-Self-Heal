@@ -91,7 +91,7 @@ def test_nodecode_missing_key_raises(monkeypatch):
         llm._build_chat_model("nodecode")
 
 
-def test_nodecode_client_uses_strict_json_schema(monkeypatch):
+def test_nodecode_client_uses_the_default_structured_output_method(monkeypatch):
     llm._get_client.cache_clear()
     try:
         monkeypatch.setattr(settings, "llm_provider", "nodecode")
@@ -102,7 +102,7 @@ def test_nodecode_client_uses_strict_json_schema(monkeypatch):
         client = llm._get_client()
 
         assert isinstance(client, llm.LangChainClient)
-        assert client._structured_kwargs == llm._STRICT_JSON_SCHEMA
+        assert client._structured_kwargs == {}
     finally:
         llm._get_client.cache_clear()
 
