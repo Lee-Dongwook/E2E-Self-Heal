@@ -9,8 +9,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import HTTPException
 from jwt.algorithms import RSAAlgorithm
 
-from product_api.config import Settings
-from product_api.oidc import GITHUB_ISSUER, GithubOidcVerifier
+from product_api.config import Settings, get_settings
+from product_api.oidc import GITHUB_ISSUER, GithubOidcVerifier, get_oidc_verifier
 
 
 @pytest.fixture
@@ -19,9 +19,11 @@ def key() -> rsa.RSAPrivateKey:
 
 
 @pytest.fixture
-def verifier(monkeypatch: pytest.MonkeyPatch, key: rsa.RSAPrivateKey) -> GithubOidcVerifier:
+def jwks_fetches(monkeypatch: pytest.MonkeyPatch, key: rsa.RSAPrivateKey) -> list[str]:
+    """Serve ``key`` as GitHub's JWKS and record every fetch."""
     public_jwk = RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
     public_jwk["kid"] = "test-key"
+    fetches: list[str] = []
 
     class Response:
         def raise_for_status(self) -> None:
@@ -30,7 +32,17 @@ def verifier(monkeypatch: pytest.MonkeyPatch, key: rsa.RSAPrivateKey) -> GithubO
         def json(self) -> dict[str, list[dict[str, Any]]]:
             return {"keys": [public_jwk]}
 
-    monkeypatch.setattr("product_api.oidc.httpx.get", lambda *args, **kwargs: Response())
+    def fake_get(url: str, **kwargs: Any) -> Response:
+        fetches.append(url)
+        return Response()
+
+    monkeypatch.setattr("product_api.oidc.httpx.get", fake_get)
+    return fetches
+
+
+@pytest.fixture
+def verifier(jwks_fetches: list[str]) -> GithubOidcVerifier:
+    """A verifier whose JWKS fetches are served by ``jwks_fetches``."""
     return GithubOidcVerifier(
         Settings(database_url="postgresql+psycopg://unused", oidc_audience="test")
     )
@@ -78,6 +90,23 @@ def test_invalid_claims_are_rejected(
     with pytest.raises(HTTPException) as error:
         verifier.verify(_token(key, **overrides))
     assert error.value.detail == "invalid OIDC token"
+
+
+def test_uploads_reuse_the_cached_signing_keys(
+    monkeypatch: pytest.MonkeyPatch, key: rsa.RSAPrivateKey, jwks_fetches: list[str]
+) -> None:
+    monkeypatch.setenv("PRODUCT_API_DATABASE_URL", "postgresql+psycopg://unused")
+    monkeypatch.setenv("PRODUCT_API_OIDC_AUDIENCE", "test")
+    get_settings.cache_clear()
+    get_oidc_verifier.cache_clear()
+    try:
+        for _ in range(2):
+            get_oidc_verifier().verify(_token(key))
+    finally:
+        get_settings.cache_clear()
+        get_oidc_verifier.cache_clear()
+
+    assert len(jwks_fetches) == 1
 
 
 def test_bad_signature_is_rejected(verifier: GithubOidcVerifier, key: rsa.RSAPrivateKey) -> None:

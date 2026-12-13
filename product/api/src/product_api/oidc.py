@@ -1,6 +1,7 @@
 """GitHub Actions OIDC verification for result uploads."""
 
 from dataclasses import dataclass
+from functools import lru_cache
 from time import monotonic
 from typing import Annotated, Any, cast
 
@@ -92,8 +93,10 @@ class GithubOidcVerifier:
         return identity
 
 
-def get_oidc_verifier(settings: Annotated[Settings, Depends(get_settings)]) -> GithubOidcVerifier:
-    return GithubOidcVerifier(settings)
+@lru_cache
+def get_oidc_verifier() -> GithubOidcVerifier:
+    """One verifier per process, so uploads share its JWKS cache until the TTL expires."""
+    return GithubOidcVerifier(get_settings())
 
 
 def require_upload_auth(
