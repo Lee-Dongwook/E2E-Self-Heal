@@ -1,5 +1,6 @@
 """Unit tests for GitHub Actions OIDC verification without network access."""
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -10,7 +11,12 @@ from fastapi import HTTPException
 from jwt.algorithms import RSAAlgorithm
 
 from product_api.config import Settings, get_settings
-from product_api.oidc import GITHUB_ISSUER, GithubOidcVerifier, get_oidc_verifier
+from product_api.oidc import (
+    FORCED_JWKS_REFRESH_INTERVAL_SECONDS,
+    GITHUB_ISSUER,
+    GithubOidcVerifier,
+    get_oidc_verifier,
+)
 
 
 @pytest.fixture
@@ -18,37 +24,63 @@ def key() -> rsa.RSAPrivateKey:
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
+def _public_jwk(key: rsa.RSAPrivateKey, kid: str) -> dict[str, Any]:
+    jwk = RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
+    jwk["kid"] = kid
+    return jwk
+
+
+@dataclass
+class FakeGithubJwks:
+    """GitHub's JWKS endpoint: serves ``keys`` as they are at fetch time and counts fetches."""
+
+    keys: list[dict[str, Any]]
+    fetches: int = 0
+
+
+@dataclass
+class Clock:
+    now: float = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
 @pytest.fixture
-def jwks_fetches(monkeypatch: pytest.MonkeyPatch, key: rsa.RSAPrivateKey) -> list[str]:
-    """Serve ``key`` as GitHub's JWKS and record every fetch."""
-    public_jwk = RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
-    public_jwk["kid"] = "test-key"
-    fetches: list[str] = []
+def github_jwks(monkeypatch: pytest.MonkeyPatch, key: rsa.RSAPrivateKey) -> FakeGithubJwks:
+    jwks = FakeGithubJwks(keys=[_public_jwk(key, "test-key")])
 
     class Response:
         def raise_for_status(self) -> None:
             pass
 
         def json(self) -> dict[str, list[dict[str, Any]]]:
-            return {"keys": [public_jwk]}
+            return {"keys": list(jwks.keys)}
 
     def fake_get(url: str, **kwargs: Any) -> Response:
-        fetches.append(url)
+        jwks.fetches += 1
         return Response()
 
     monkeypatch.setattr("product_api.oidc.httpx.get", fake_get)
-    return fetches
+    return jwks
 
 
 @pytest.fixture
-def verifier(jwks_fetches: list[str]) -> GithubOidcVerifier:
-    """A verifier whose JWKS fetches are served by ``jwks_fetches``."""
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    fake = Clock()
+    monkeypatch.setattr("product_api.oidc.monotonic", fake)
+    return fake
+
+
+@pytest.fixture
+def verifier(github_jwks: FakeGithubJwks) -> GithubOidcVerifier:
+    """A verifier whose JWKS fetches are served by ``github_jwks``."""
     return GithubOidcVerifier(
         Settings(database_url="postgresql+psycopg://unused", oidc_audience="test")
     )
 
 
-def _token(key: rsa.RSAPrivateKey, **overrides: Any) -> str:
+def _token(key: rsa.RSAPrivateKey, kid: str = "test-key", **overrides: Any) -> str:
     now = datetime.now(UTC)
     claims: dict[str, Any] = {
         "iss": GITHUB_ISSUER,
@@ -63,7 +95,7 @@ def _token(key: rsa.RSAPrivateKey, **overrides: Any) -> str:
         "ref": "refs/heads/main",
     }
     claims.update(overrides)
-    return jwt.encode(claims, key, algorithm="RS256", headers={"kid": "test-key"})
+    return jwt.encode(claims, key, algorithm="RS256", headers={"kid": kid})
 
 
 def test_valid_github_token_exposes_signed_identity(
@@ -93,7 +125,7 @@ def test_invalid_claims_are_rejected(
 
 
 def test_uploads_reuse_the_cached_signing_keys(
-    monkeypatch: pytest.MonkeyPatch, key: rsa.RSAPrivateKey, jwks_fetches: list[str]
+    monkeypatch: pytest.MonkeyPatch, key: rsa.RSAPrivateKey, github_jwks: FakeGithubJwks
 ) -> None:
     monkeypatch.setenv("PRODUCT_API_DATABASE_URL", "postgresql+psycopg://unused")
     monkeypatch.setenv("PRODUCT_API_OIDC_AUDIENCE", "test")
@@ -106,7 +138,42 @@ def test_uploads_reuse_the_cached_signing_keys(
         get_settings.cache_clear()
         get_oidc_verifier.cache_clear()
 
-    assert len(jwks_fetches) == 1
+    assert github_jwks.fetches == 1
+
+
+def test_token_signed_with_a_rotated_key_is_accepted_before_the_cache_expires(
+    verifier: GithubOidcVerifier,
+    key: rsa.RSAPrivateKey,
+    github_jwks: FakeGithubJwks,
+    clock: Clock,
+) -> None:
+    verifier.verify(_token(key))
+    rotated = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    github_jwks.keys.append(_public_jwk(rotated, "rotated-key"))
+    clock.now += FORCED_JWKS_REFRESH_INTERVAL_SECONDS  # still well inside the 300 s TTL
+
+    identity = verifier.verify(_token(rotated, kid="rotated-key"))
+
+    assert identity.full_name == "acme/storefront"
+    assert github_jwks.fetches == 2
+
+
+def test_unknown_key_ids_cannot_force_a_fetch_on_every_request(
+    verifier: GithubOidcVerifier,
+    key: rsa.RSAPrivateKey,
+    github_jwks: FakeGithubJwks,
+    clock: Clock,
+) -> None:
+    verifier.verify(_token(key))
+    clock.now += FORCED_JWKS_REFRESH_INTERVAL_SECONDS
+
+    for _ in range(5):
+        with pytest.raises(HTTPException) as error:
+            verifier.verify(_token(key, kid="made-up"))
+        assert error.value.detail == "invalid OIDC token"
+        clock.now += 1
+
+    assert github_jwks.fetches == 2
 
 
 def test_bad_signature_is_rejected(verifier: GithubOidcVerifier, key: rsa.RSAPrivateKey) -> None:
