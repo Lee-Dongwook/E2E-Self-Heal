@@ -47,6 +47,9 @@ class GithubOidcVerifier:
         self._jwks: dict[str, Any] | None = None
         self._jwks_expires_at = 0.0
         self._fetches_finished = 0
+        # The most recent fetch's JWKS, or ``None`` if it failed. Kept apart from the cache so a
+        # request that waited shares the result even when it has already expired (TTL 0).
+        self._last_fetch_result: dict[str, Any] | None = None
         self._last_fetch_attempt_at = float("-inf")
 
     def _fresh_jwks(self) -> tuple[dict[str, Any] | None, int]:
@@ -59,6 +62,7 @@ class GithubOidcVerifier:
         """Fetch and publish GitHub's JWKS. Callers hold ``_fetch_lock``."""
         with self._lock:
             self._last_fetch_attempt_at = monotonic()
+            self._last_fetch_result = None
         try:
             response = httpx.get(GITHUB_JWKS_URL, timeout=5.0)
             response.raise_for_status()
@@ -66,6 +70,7 @@ class GithubOidcVerifier:
             with self._lock:
                 self._jwks = jwks
                 self._jwks_expires_at = monotonic() + self._settings.oidc_jwks_ttl_seconds
+                self._last_fetch_result = jwks
             return jwks
         finally:
             with self._lock:
@@ -81,7 +86,9 @@ class GithubOidcVerifier:
             if jwks is not None and (jwk := _find_jwk(jwks, kid)) is not None:
                 return jwk
             if finished != finished_before:
-                return None  # a fetch finished while this request waited; share its outcome
+                # A fetch finished while this request waited: share its outcome, not refetch.
+                shared = self._last_fetch_result
+                return None if shared is None else _find_jwk(shared, kid)
             if jwks is not None:
                 # Cached and unexpired, but not this key ID: GitHub may have rotated its key.
                 since_attempt = monotonic() - self._last_fetch_attempt_at

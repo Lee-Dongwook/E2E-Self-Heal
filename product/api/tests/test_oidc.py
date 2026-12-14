@@ -1,10 +1,11 @@
 """Unit tests for GitHub Actions OIDC verification without network access."""
 
 import threading
-from concurrent.futures import Future, ThreadPoolExecutor, wait
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from types import TracebackType
+from typing import Any, cast
 
 import httpx
 import jwt
@@ -212,23 +213,47 @@ def test_failed_refetches_are_rate_limited_too(
     assert github_jwks.fetches == 2
 
 
+class ArrivalSignallingLock:
+    """Wraps the verifier's fetch lock and signals each request that reaches it."""
+
+    def __init__(self, lock: threading.Lock, arrived: threading.Semaphore) -> None:
+        self._lock = lock
+        self._arrived = arrived
+
+    def __enter__(self) -> None:
+        self._arrived.release()
+        self._lock.acquire()
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self._lock.release()
+
+
 def _verify_while_a_fetch_is_in_flight(
     verifier: GithubOidcVerifier, github_jwks: FakeGithubJwks, token: str, requests: int = 8
 ) -> tuple[int, list[Future[Any]]]:
     """Verify ``token`` on ``requests`` threads while the first one's JWKS fetch is held.
 
-    Returns the fetch count just before the fetch is released, and every request's future.
+    The fetch is released only after every request has reached the verifier's fetch lock.
+    Returns the fetch count just before the release, and every request's future.
     """
+    arrived = threading.Semaphore(0)
+    state = cast(Any, verifier)
+    state._fetch_lock = ArrivalSignallingLock(state._fetch_lock, arrived)
     github_jwks.hold = threading.Event()
     github_jwks.fetching.clear()
     with ThreadPoolExecutor(max_workers=requests) as pool:
         first = pool.submit(verifier.verify, token)
         assert github_jwks.fetching.wait(timeout=5)
         others = [pool.submit(verifier.verify, token) for _ in range(requests - 1)]
-        # Let the others either finish or reach the fetch before it completes.
-        wait(others, timeout=0.5)
+        all_arrived = all(arrived.acquire(timeout=5) for _ in range(requests))
         fetches_while_held = github_jwks.fetches
         github_jwks.hold.set()
+    assert all_arrived, "not every request reached the fetch lock while the fetch was held"
     return fetches_while_held, [first, *others]
 
 
@@ -286,6 +311,23 @@ def test_requests_on_an_expired_cache_share_one_fetch(
     assert fetches_while_held == 2
     assert [future.exception() for future in futures] == [None] * len(futures)
     assert github_jwks.fetches == 2
+
+
+def test_waiting_requests_share_a_fetch_when_caching_is_disabled(
+    github_jwks: FakeGithubJwks, key: rsa.RSAPrivateKey
+) -> None:
+    verifier = GithubOidcVerifier(
+        Settings(
+            database_url="postgresql+psycopg://unused",
+            oidc_audience="test",
+            oidc_jwks_ttl_seconds=0,
+        )
+    )
+
+    _, futures = _verify_while_a_fetch_is_in_flight(verifier, github_jwks, _token(key))
+
+    assert [future.exception() for future in futures] == [None] * len(futures)
+    assert github_jwks.fetches == 1
 
 
 def test_requests_waiting_on_a_failed_fetch_do_not_fetch_again(
