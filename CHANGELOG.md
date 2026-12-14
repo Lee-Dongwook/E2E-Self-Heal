@@ -42,8 +42,8 @@ All notable changes to this project are documented here. The format is based on
   (`["acme","beta"]`). GitHub's signing keys are fetched once per process and reused until
   `PRODUCT_API_OIDC_JWKS_TTL_SECONDS` expires, rather than on every upload; a token signed with
   a key that isn't cached yet (GitHub rotated it) makes the API refetch the keys, at most once
-  every 30 seconds, and uploads arriving during that refetch wait for it instead of being
-  rejected.
+  every 30 seconds. Only one fetch of the keys runs at a time, and uploads arriving during it
+  wait for it instead of fetching again or being rejected.
 - **Project copies left by a killed parallel safety benchmark are cleaned up** (#459). A
   `--jobs` run deletes its copies on exit, but a run killed outright (`kill -9`, out of memory)
   left them in the temp directory forever. Copies now live in an `e2e-healer-safety-copies-`

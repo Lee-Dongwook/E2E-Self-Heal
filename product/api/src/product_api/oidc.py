@@ -38,59 +38,56 @@ class GithubOidcVerifier:
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
-        # Requests verify on FastAPI's thread pool. ``_lock`` guards the cache and reserves each
-        # fetch attempt before its HTTP call. ``_refresh_lock`` is held for a whole forced
-        # refetch, so a request with an unknown key ID waits for one already in flight and looks
-        # again, rather than being rejected just before the rotated key arrives.
+        # Requests verify on FastAPI's thread pool. ``_lock`` guards the cache fields. Every
+        # JWKS fetch (cold, expired or unknown key ID) runs under ``_fetch_lock``, so only one is
+        # in flight, responses publish in order, and a request that waited looks again and
+        # shares the finished fetch's outcome instead of fetching again.
         self._lock = threading.Lock()
-        self._refresh_lock = threading.Lock()
+        self._fetch_lock = threading.Lock()
         self._jwks: dict[str, Any] | None = None
         self._jwks_expires_at = 0.0
+        self._fetches_finished = 0
         self._last_fetch_attempt_at = float("-inf")
 
-    def _cached_jwks(self) -> dict[str, Any] | None:
-        """Return the unexpired JWKS, or record a fetch attempt and return ``None``."""
+    def _fresh_jwks(self) -> tuple[dict[str, Any] | None, int]:
+        """Return the unexpired JWKS (or ``None``) and how many fetches have finished."""
         with self._lock:
-            if self._jwks is not None and monotonic() < self._jwks_expires_at:
-                return self._jwks
-            self._last_fetch_attempt_at = monotonic()
-            return None
-
-    def _cached_jwk(self, kid: str) -> dict[str, Any] | None:
-        with self._lock:
-            jwks = self._jwks
-        return None if jwks is None else _find_jwk(jwks, kid)
-
-    def _reserve_forced_refresh(self) -> bool:
-        with self._lock:
-            now = monotonic()
-            if now - self._last_fetch_attempt_at < FORCED_JWKS_REFRESH_INTERVAL_SECONDS:
-                return False
-            self._last_fetch_attempt_at = now
-            return True
+            fresh = self._jwks is not None and monotonic() < self._jwks_expires_at
+            return (self._jwks if fresh else None), self._fetches_finished
 
     def _fetch_jwks(self) -> dict[str, Any]:
-        response = httpx.get(GITHUB_JWKS_URL, timeout=5.0)
-        response.raise_for_status()
-        jwks: dict[str, Any] = response.json()
+        """Fetch and publish GitHub's JWKS. Callers hold ``_fetch_lock``."""
         with self._lock:
-            self._jwks = jwks
-            self._jwks_expires_at = monotonic() + self._settings.oidc_jwks_ttl_seconds
-        return jwks
+            self._last_fetch_attempt_at = monotonic()
+        try:
+            response = httpx.get(GITHUB_JWKS_URL, timeout=5.0)
+            response.raise_for_status()
+            jwks: dict[str, Any] = response.json()
+            with self._lock:
+                self._jwks = jwks
+                self._jwks_expires_at = monotonic() + self._settings.oidc_jwks_ttl_seconds
+            return jwks
+        finally:
+            with self._lock:
+                self._fetches_finished += 1
 
     def _signing_key(self, kid: str) -> dict[str, Any] | None:
-        """Return the JWK for ``kid``, refetching once (rate-limited) if it isn't cached."""
-        jwks = self._cached_jwks()
-        if jwks is None:
-            jwks = self._fetch_jwks()
-        jwk = _find_jwk(jwks, kid)
-        if jwk is not None:
+        """Return the JWK for ``kid``: cached, after the in-flight fetch, or freshly fetched."""
+        jwks, finished_before = self._fresh_jwks()
+        if jwks is not None and (jwk := _find_jwk(jwks, kid)) is not None:
             return jwk
-        with self._refresh_lock:
-            jwk = self._cached_jwk(kid)
-            if jwk is not None or not self._reserve_forced_refresh():
+        with self._fetch_lock:
+            jwks, finished = self._fresh_jwks()
+            if jwks is not None and (jwk := _find_jwk(jwks, kid)) is not None:
                 return jwk
-            logger.info("oidc_jwks_refreshed", reason="unknown_kid")
+            if finished != finished_before:
+                return None  # a fetch finished while this request waited; share its outcome
+            if jwks is not None:
+                # Cached and unexpired, but not this key ID: GitHub may have rotated its key.
+                since_attempt = monotonic() - self._last_fetch_attempt_at
+                if since_attempt < FORCED_JWKS_REFRESH_INTERVAL_SECONDS:
+                    return None
+                logger.info("oidc_jwks_refreshed", reason="unknown_kid")
             return _find_jwk(self._fetch_jwks(), kid)
 
     def verify(self, token: str) -> UploadIdentity:
