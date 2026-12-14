@@ -1,5 +1,6 @@
 """GitHub Actions OIDC verification for result uploads."""
 
+import threading
 from dataclasses import dataclass
 from functools import lru_cache
 from time import monotonic
@@ -16,7 +17,8 @@ from product_api.config import Settings, get_settings
 GITHUB_ISSUER = "https://token.actions.githubusercontent.com"
 GITHUB_JWKS_URL = f"{GITHUB_ISSUER}/.well-known/jwks"
 # A token whose key ID is not cached forces a JWKS refetch (GitHub rotated its signing key)
-# at most this often, so tokens with made-up key IDs cannot make every request fetch.
+# at most this often, counted from the last fetch attempt whether or not it succeeded, so
+# tokens with made-up key IDs cannot make every request fetch, even while GitHub errors.
 FORCED_JWKS_REFRESH_INTERVAL_SECONDS = 30.0
 logger = structlog.get_logger(__name__)
 
@@ -36,29 +38,45 @@ class GithubOidcVerifier:
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
+        # Requests verify on FastAPI's thread pool: the lock guards the cache and reserves each
+        # fetch attempt before its HTTP call, so overlapping requests share one attempt.
+        self._lock = threading.Lock()
         self._jwks: dict[str, Any] | None = None
-        self._jwks_fetched_at = 0.0
         self._jwks_expires_at = 0.0
+        self._last_fetch_attempt_at = float("-inf")
+
+    def _cached_jwks(self) -> dict[str, Any] | None:
+        """Return the unexpired JWKS, or record a fetch attempt and return ``None``."""
+        with self._lock:
+            if self._jwks is not None and monotonic() < self._jwks_expires_at:
+                return self._jwks
+            self._last_fetch_attempt_at = monotonic()
+            return None
+
+    def _reserve_forced_refresh(self) -> bool:
+        with self._lock:
+            now = monotonic()
+            if now - self._last_fetch_attempt_at < FORCED_JWKS_REFRESH_INTERVAL_SECONDS:
+                return False
+            self._last_fetch_attempt_at = now
+            return True
 
     def _fetch_jwks(self) -> dict[str, Any]:
         response = httpx.get(GITHUB_JWKS_URL, timeout=5.0)
         response.raise_for_status()
         jwks: dict[str, Any] = response.json()
-        self._jwks = jwks
-        self._jwks_fetched_at = monotonic()
-        self._jwks_expires_at = self._jwks_fetched_at + self._settings.oidc_jwks_ttl_seconds
+        with self._lock:
+            self._jwks = jwks
+            self._jwks_expires_at = monotonic() + self._settings.oidc_jwks_ttl_seconds
         return jwks
 
     def _signing_key(self, kid: str) -> dict[str, Any] | None:
         """Return the JWK for ``kid``, refetching once (rate-limited) if it isn't cached."""
-        jwks = self._jwks
-        if jwks is None or monotonic() >= self._jwks_expires_at:
+        jwks = self._cached_jwks()
+        if jwks is None:
             jwks = self._fetch_jwks()
         jwk = _find_jwk(jwks, kid)
-        if (
-            jwk is None
-            and monotonic() - self._jwks_fetched_at >= FORCED_JWKS_REFRESH_INTERVAL_SECONDS
-        ):
+        if jwk is None and self._reserve_forced_refresh():
             logger.info("oidc_jwks_refreshed", reason="unknown_kid")
             jwk = _find_jwk(self._fetch_jwks(), kid)
         return jwk
