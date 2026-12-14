@@ -74,7 +74,7 @@ def github_jwks(monkeypatch: pytest.MonkeyPatch, key: rsa.RSAPrivateKey) -> Fake
         jwks.fetches += 1
         jwks.fetching.set()
         if jwks.hold is not None:
-            jwks.hold.wait(timeout=10)
+            jwks.hold.wait()  # until released; the helper always releases it in ``finally``
         if jwks.unavailable:
             raise httpx.ConnectError("GitHub unavailable")
         return Response()
@@ -244,15 +244,17 @@ def _verify_while_a_fetch_is_in_flight(
     arrived = threading.Semaphore(0)
     state = cast(Any, verifier)
     state._fetch_lock = ArrivalSignallingLock(state._fetch_lock, arrived)
-    github_jwks.hold = threading.Event()
+    hold = github_jwks.hold = threading.Event()
     github_jwks.fetching.clear()
     with ThreadPoolExecutor(max_workers=requests) as pool:
-        first = pool.submit(verifier.verify, token)
-        assert github_jwks.fetching.wait(timeout=5)
-        others = [pool.submit(verifier.verify, token) for _ in range(requests - 1)]
-        all_arrived = all(arrived.acquire(timeout=5) for _ in range(requests))
-        fetches_while_held = github_jwks.fetches
-        github_jwks.hold.set()
+        try:
+            first = pool.submit(verifier.verify, token)
+            assert github_jwks.fetching.wait(timeout=5), "the first request never started a fetch"
+            others = [pool.submit(verifier.verify, token) for _ in range(requests - 1)]
+            all_arrived = all(arrived.acquire(timeout=5) for _ in range(requests))
+            fetches_while_held = github_jwks.fetches
+        finally:
+            hold.set()
     assert all_arrived, "not every request reached the fetch lock while the fetch was held"
     return fetches_while_held, [first, *others]
 
