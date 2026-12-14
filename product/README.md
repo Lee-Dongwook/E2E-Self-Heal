@@ -60,7 +60,8 @@ access Postgres. The API version also appears in `/docs` and `/openapi.json`.
 Actions OIDC token. The Action requests its `upload-url` (without a trailing slash) as the
 token's audience, so set `PRODUCT_API_OIDC_AUDIENCE` to exactly that URL; with the default
 `e2e-self-heal-product`, every upload is rejected with 401. `PRODUCT_API_ALLOWED_REPOSITORY_OWNERS`
-optionally limits uploads to the listed GitHub owners.
+optionally limits uploads to the listed GitHub owners, given as a JSON array such as
+`["acme","beta"]`.
 
 ## Checks
 

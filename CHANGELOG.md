@@ -37,7 +37,13 @@ All notable changes to this project are documented here. The format is based on
   (#370) was merged into a stacked branch two minutes after that branch's own pull request had
   merged, so it never reached `main`: `POST /v1/runs` rejected every upload with 403 while the
   Action and docs described OIDC uploads. It is on `main` now. Set `PRODUCT_API_OIDC_AUDIENCE`
-  to the Action's `upload-url`, which the Action requests as the token's audience.
+  to the Action's `upload-url` without a trailing slash, which is the audience the Action
+  requests, and give `PRODUCT_API_ALLOWED_REPOSITORY_OWNERS` as a JSON array
+  (`["acme","beta"]`). GitHub's signing keys are fetched once per process and reused until
+  `PRODUCT_API_OIDC_JWKS_TTL_SECONDS` expires, rather than on every upload; a token signed with
+  a key that isn't cached yet (GitHub rotated it) makes the API refetch the keys, at most once
+  every 30 seconds. Only one fetch of the keys runs at a time, and uploads arriving during it
+  wait for it instead of fetching again or being rejected.
 - **Project copies left by a killed parallel safety benchmark are cleaned up** (#459). A
   `--jobs` run deletes its copies on exit, but a run killed outright (`kill -9`, out of memory)
   left them in the temp directory forever. Copies now live in an `e2e-healer-safety-copies-`
