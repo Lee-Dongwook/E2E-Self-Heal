@@ -38,9 +38,12 @@ class GithubOidcVerifier:
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
-        # Requests verify on FastAPI's thread pool: the lock guards the cache and reserves each
-        # fetch attempt before its HTTP call, so overlapping requests share one attempt.
+        # Requests verify on FastAPI's thread pool. ``_lock`` guards the cache and reserves each
+        # fetch attempt before its HTTP call. ``_refresh_lock`` is held for a whole forced
+        # refetch, so a request with an unknown key ID waits for one already in flight and looks
+        # again, rather than being rejected just before the rotated key arrives.
         self._lock = threading.Lock()
+        self._refresh_lock = threading.Lock()
         self._jwks: dict[str, Any] | None = None
         self._jwks_expires_at = 0.0
         self._last_fetch_attempt_at = float("-inf")
@@ -52,6 +55,11 @@ class GithubOidcVerifier:
                 return self._jwks
             self._last_fetch_attempt_at = monotonic()
             return None
+
+    def _cached_jwk(self, kid: str) -> dict[str, Any] | None:
+        with self._lock:
+            jwks = self._jwks
+        return None if jwks is None else _find_jwk(jwks, kid)
 
     def _reserve_forced_refresh(self) -> bool:
         with self._lock:
@@ -76,10 +84,14 @@ class GithubOidcVerifier:
         if jwks is None:
             jwks = self._fetch_jwks()
         jwk = _find_jwk(jwks, kid)
-        if jwk is None and self._reserve_forced_refresh():
+        if jwk is not None:
+            return jwk
+        with self._refresh_lock:
+            jwk = self._cached_jwk(kid)
+            if jwk is not None or not self._reserve_forced_refresh():
+                return jwk
             logger.info("oidc_jwks_refreshed", reason="unknown_kid")
-            jwk = _find_jwk(self._fetch_jwks(), kid)
-        return jwk
+            return _find_jwk(self._fetch_jwks(), kid)
 
     def verify(self, token: str) -> UploadIdentity:
         try:

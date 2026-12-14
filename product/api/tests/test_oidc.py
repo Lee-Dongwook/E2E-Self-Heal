@@ -1,8 +1,8 @@
 """Unit tests for GitHub Actions OIDC verification without network access."""
 
 import threading
-from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import dataclass
+from concurrent.futures import Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -37,13 +37,15 @@ def _public_jwk(key: rsa.RSAPrivateKey, kid: str) -> dict[str, Any]:
 class FakeGithubJwks:
     """GitHub's JWKS endpoint: serves ``keys`` as they are at fetch time and counts fetches.
 
-    ``unavailable`` makes fetches fail; a set ``hold`` keeps each fetch open until released.
+    ``unavailable`` makes fetches fail; a set ``hold`` keeps each fetch open until released,
+    and ``fetching`` is set once a fetch is under way.
     """
 
     keys: list[dict[str, Any]]
     fetches: int = 0
     unavailable: bool = False
     hold: threading.Event | None = None
+    fetching: threading.Event = field(default_factory=threading.Event)
 
 
 @dataclass
@@ -67,6 +69,7 @@ def github_jwks(monkeypatch: pytest.MonkeyPatch, key: rsa.RSAPrivateKey) -> Fake
 
     def fake_get(url: str, **kwargs: Any) -> Response:
         jwks.fetches += 1
+        jwks.fetching.set()
         if jwks.hold is not None:
             jwks.hold.wait(timeout=10)
         if jwks.unavailable:
@@ -207,7 +210,27 @@ def test_failed_refetches_are_rate_limited_too(
     assert github_jwks.fetches == 2
 
 
-def test_overlapping_requests_share_one_forced_refetch(
+def _verify_while_a_refetch_is_in_flight(
+    verifier: GithubOidcVerifier, github_jwks: FakeGithubJwks, token: str, requests: int = 8
+) -> tuple[int, list[Future[Any]]]:
+    """Verify ``token`` on ``requests`` threads while the first one's forced refetch is held.
+
+    Returns the fetch count just before the refetch is released, and every request's future.
+    """
+    github_jwks.hold = threading.Event()
+    github_jwks.fetching.clear()
+    with ThreadPoolExecutor(max_workers=requests) as pool:
+        first = pool.submit(verifier.verify, token)
+        assert github_jwks.fetching.wait(timeout=5)
+        others = [pool.submit(verifier.verify, token) for _ in range(requests - 1)]
+        # Let the others either finish or reach the refetch before it completes.
+        wait(others, timeout=0.5)
+        fetches_while_held = github_jwks.fetches
+        github_jwks.hold.set()
+    return fetches_while_held, [first, *others]
+
+
+def test_overlapping_unknown_key_ids_share_one_forced_refetch(
     verifier: GithubOidcVerifier,
     key: rsa.RSAPrivateKey,
     github_jwks: FakeGithubJwks,
@@ -215,28 +238,36 @@ def test_overlapping_requests_share_one_forced_refetch(
 ) -> None:
     verifier.verify(_token(key))
     clock.now += FORCED_JWKS_REFRESH_INTERVAL_SECONDS
-    github_jwks.hold = threading.Event()
-    requests = 8
-    finished = threading.Semaphore(0)
 
-    def verify_made_up_kid() -> None:
-        verifier.verify(_token(key, kid="made-up"))
+    fetches_while_held, futures = _verify_while_a_refetch_is_in_flight(
+        verifier, github_jwks, _token(key, kid="made-up")
+    )
 
-    with ThreadPoolExecutor(max_workers=requests) as pool:
-        futures = [pool.submit(verify_made_up_kid) for _ in range(requests)]
-        for future in futures:
-            future.add_done_callback(lambda _: finished.release())
-        # Every request but the one holding the refetch open must finish without fetching.
-        others_done = all(finished.acquire(timeout=5) for _ in range(requests - 1))
-        fetches_while_held = github_jwks.fetches
-        github_jwks.hold.set()
-
-    assert others_done
     assert fetches_while_held == 2
+    assert github_jwks.fetches == 2
     assert all(_rejected(future) for future in futures)
 
 
-def _rejected(future: Future[None]) -> bool:
+def test_overlapping_uploads_signed_with_a_rotated_key_all_wait_for_the_refetch(
+    verifier: GithubOidcVerifier,
+    key: rsa.RSAPrivateKey,
+    github_jwks: FakeGithubJwks,
+    clock: Clock,
+) -> None:
+    verifier.verify(_token(key))
+    rotated = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    github_jwks.keys.append(_public_jwk(rotated, "rotated-key"))
+    clock.now += FORCED_JWKS_REFRESH_INTERVAL_SECONDS
+
+    _, futures = _verify_while_a_refetch_is_in_flight(
+        verifier, github_jwks, _token(rotated, kid="rotated-key")
+    )
+
+    assert [future.exception() for future in futures] == [None] * len(futures)
+    assert github_jwks.fetches == 2
+
+
+def _rejected(future: Future[Any]) -> bool:
     error = future.exception()
     return isinstance(error, HTTPException) and error.detail == "invalid OIDC token"
 
