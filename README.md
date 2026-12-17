@@ -215,7 +215,7 @@ cp .env.example .env    # set E2E_HEALER_LLM_API_KEY (or your provider's key)
 e2e-healer tests/login.spec.ts
 ```
 
-Works with **NVIDIA NIM (default), OpenAI, Anthropic (Claude), DeepSeek, OrcaRouter, Nodecode, or a local Ollama model** —
+Works with **NVIDIA NIM (default), OpenAI, Anthropic (Claude), DeepSeek, OrcaRouter, Nodecode, Hopscotch, or a local Ollama model** —
 see [Configuration](#configuration) to pick one. For the default, get a free NVIDIA NIM API
 key at [build.nvidia.com](https://build.nvidia.com/) (default model `minimaxai/minimax-m3.1-flash`).
 
@@ -324,6 +324,7 @@ changes.
 | `deepseek`   | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `DEEPSEEK_API_KEY`    | Responses API `json_schema`   | Stateless Responses API; default `deepseek-v4-flash`.                           |
 | `orcarouter` | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `ORCAROUTER_API_KEY`  | strict `json_schema` (LangChain default) | OpenAI-compatible endpoint; default base URL is `https://api.orcarouter.ai/v1`. |
 | `nodecode`   | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `NODECODE_API_KEY`    | strict `json_schema` (LangChain default) | [Nodecode Cyber v1](https://nodecode.ai/docs/cyber) OpenAI-compatible endpoint; defaults to `https://api.nodecode.ai/v1` and `nodecode-cyber-v1`. |
+| `hopscotch`  | built-in                   | `E2E_HEALER_LLM_API_KEY` **or** `HOPSCOTCH_API_KEY`   | strict `json_schema` (LangChain default) | [Hopscotch](https://docs.hopscotchlabs.ai/integrations/overview) OpenAI-compatible LLM router; defaults to `https://api.hopscotchlabs.ai/v1` and `z-ai/glm-5.3`. |
 
 All providers read the generic `E2E_HEALER_LLM_MODEL` / `E2E_HEALER_LLM_MAX_TOKENS` /
 `E2E_HEALER_LLM_BASE_URL`. On a structured-output parse failure the engine retries
@@ -385,6 +386,17 @@ E2E_HEALER_LLM_PROVIDER=nodecode
 NODECODE_API_KEY=sk-nc-...
 # E2E_HEALER_LLM_MODEL=nodecode-cyber-v1
 # NODECODE_BASE_URL=https://api.nodecode.ai/v1
+```
+
+### Using Hopscotch
+
+[Hopscotch](https://docs.hopscotchlabs.ai/integrations/overview) is an optional OpenAI-compatible LLM router with 500+ models at provider rate-card prices. Select it explicitly; it never changes the default NVIDIA configuration. Supply either the generic `E2E_HEALER_LLM_API_KEY` or `HOPSCOTCH_API_KEY` (keys at https://platform.hopscotchlabs.ai/keys). `HOPSCOTCH_BASE_URL` defaults to `https://api.hopscotchlabs.ai/v1` and `HOPSCOTCH_MODEL` defaults to `z-ai/glm-5.3`, both overridable via the generic `E2E_HEALER_LLM_*` variables. Model ids are pinned as `provider/model`. Structured calls send a strict `json_schema` response format, as for every OpenAI-compatible provider.
+
+```bash
+E2E_HEALER_LLM_PROVIDER=hopscotch
+HOPSCOTCH_API_KEY=your_hopscotch_api_key_here
+# E2E_HEALER_LLM_MODEL=z-ai/glm-5.3
+# HOPSCOTCH_BASE_URL=https://api.hopscotchlabs.ai/v1
 ```
 
 ### Using Anthropic (Claude)
@@ -457,7 +469,7 @@ PY
 
 | Variable                       | Default                               | Purpose                                                                          |
 | ------------------------------ | ------------------------------------- | -------------------------------------------------------------------------------- |
-| `E2E_HEALER_LLM_PROVIDER`      | `nvidia`                              | LLM backend: `nvidia`, `openai`, `anthropic`, `ollama`, `deepseek`, `orcarouter`, `nodecode` |
+| `E2E_HEALER_LLM_PROVIDER`      | `nvidia`                              | LLM backend: `nvidia`, `openai`, `anthropic`, `ollama`, `deepseek`, `orcarouter`, `nodecode`, `hopscotch` |
 | `E2E_HEALER_LLM_API_KEY`       | —                                     | API key for the selected provider                                                |
 | `E2E_HEALER_LLM_BASE_URL`      | —                                     | OpenAI-compatible endpoint (empty = SDK default)                                 |
 | `E2E_HEALER_LLM_MODEL`         | —                                     | Structured-Outputs-capable model                                                 |
@@ -475,6 +487,9 @@ PY
 | `NODECODE_API_KEY`             | —                                     | Nodecode API key (used when provider is `nodecode`)                              |
 | `NODECODE_BASE_URL`            | `https://api.nodecode.ai/v1`          | Nodecode OpenAI-compatible endpoint                                              |
 | `NODECODE_MODEL`               | `nodecode-cyber-v1`                   | Nodecode default model (used when provider is `nodecode`)                        |
+| `HOPSCOTCH_API_KEY`            | (none)                                | Hopscotch API key (used when provider is `hopscotch`)                            |
+| `HOPSCOTCH_BASE_URL`           | `https://api.hopscotchlabs.ai/v1`     | Hopscotch OpenAI-compatible endpoint                                             |
+| `HOPSCOTCH_MODEL`              | `z-ai/glm-5.3`                        | Hopscotch default model (used when provider is `hopscotch`)                      |
 | `E2E_HEALER_MAX_LOOPS`         | `3`                                   | Repair loop cap                                                                  |
 | `E2E_HEALER_PLAYWRIGHT_CMD`    | `npx playwright test`                 | Playwright invocation                                                            |
 | `E2E_HEALER_VERIFY_SELECTORS`  | `true`                                | Toggle live-DOM selector verification                                            |
