@@ -207,7 +207,25 @@ def test_nodecode_blank_model_override_is_rejected():
         make_settings(llm_provider="nodecode", llm_model="   ")
 
 
-def test_hopscotch_specific_settings_map_to_generic_fields():
+GENERIC_LLM_ENV = ("E2E_HEALER_LLM_API_KEY", "E2E_HEALER_LLM_BASE_URL", "E2E_HEALER_LLM_MODEL")
+HOPSCOTCH_ENV = (
+    "HOPSCOTCH_API_KEY",
+    "HOPSCOTCH_BASE_URL",
+    "HOPSCOTCH_MODEL",
+    "E2E_HEALER_HOPSCOTCH_API_KEY",
+    "E2E_HEALER_HOPSCOTCH_BASE_URL",
+    "E2E_HEALER_HOPSCOTCH_MODEL",
+)
+
+
+def clear_env(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
+    """Drop exported variables so a developer's shell cannot change the result."""
+    for name in names:
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_hopscotch_specific_settings_map_to_generic_fields(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *HOPSCOTCH_ENV)
     settings = make_settings(
         llm_provider="hopscotch",
         hopscotch_api_key="hopscotch-test-key",
@@ -218,7 +236,8 @@ def test_hopscotch_specific_settings_map_to_generic_fields():
     assert settings.llm_model == "z-ai/glm-5.3"
 
 
-def test_hopscotch_generic_settings_override_specific_fields():
+def test_hopscotch_generic_settings_override_specific_fields(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *HOPSCOTCH_ENV)
     settings = make_settings(
         llm_provider="hopscotch",
         llm_api_key="generic-key",
@@ -234,7 +253,21 @@ def test_hopscotch_generic_settings_override_specific_fields():
     assert settings.llm_model == "custom-model"
 
 
+def test_hopscotch_blank_generic_key_and_base_url_fall_back_to_dedicated_values(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *HOPSCOTCH_ENV)
+    monkeypatch.setenv("E2E_HEALER_LLM_API_KEY", "")
+    monkeypatch.setenv("E2E_HEALER_LLM_BASE_URL", "")
+    monkeypatch.setenv("HOPSCOTCH_API_KEY", "hopscotch-env-key")
+    monkeypatch.setenv("HOPSCOTCH_BASE_URL", "https://hopscotch.example.com/v1")
+
+    settings = make_settings(llm_provider="hopscotch")
+
+    assert settings.llm_api_key == "hopscotch-env-key"
+    assert settings.llm_base_url == "https://hopscotch.example.com/v1"
+
+
 def test_hopscotch_standard_environment_variables_are_supported(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV)
     monkeypatch.setenv("HOPSCOTCH_API_KEY", "hopscotch-env-key")
     monkeypatch.setenv("HOPSCOTCH_BASE_URL", "https://hopscotch.example.com/v1")
     monkeypatch.setenv("HOPSCOTCH_MODEL", "google-aistudio/gemini-4-neon")

@@ -390,7 +390,7 @@ NODECODE_API_KEY=sk-nc-...
 
 ### Using Hopscotch
 
-[Hopscotch](https://docs.hopscotchlabs.ai/integrations/overview) is an optional OpenAI-compatible LLM router with 500+ models at provider rate-card prices. Select it explicitly; it never changes the default NVIDIA configuration. Supply either the generic `E2E_HEALER_LLM_API_KEY` or `HOPSCOTCH_API_KEY` (keys at https://platform.hopscotchlabs.ai/keys). `HOPSCOTCH_BASE_URL` defaults to `https://api.hopscotchlabs.ai/v1` and `HOPSCOTCH_MODEL` defaults to `z-ai/glm-5.3`, both overridable via the generic `E2E_HEALER_LLM_*` variables. Model ids are pinned as `provider/model`. Structured calls send a strict `json_schema` response format, as for every OpenAI-compatible provider.
+[Hopscotch](https://docs.hopscotchlabs.ai/integrations/overview) is an optional OpenAI-compatible LLM router with 500+ models at provider rate-card prices. Select it explicitly; it never changes the default NVIDIA configuration. Supply either the generic `E2E_HEALER_LLM_API_KEY` or `HOPSCOTCH_API_KEY` (keys at https://platform.hopscotchlabs.ai/keys). `HOPSCOTCH_BASE_URL` defaults to `https://api.hopscotchlabs.ai/v1` and `HOPSCOTCH_MODEL` defaults to `z-ai/glm-5.3`, both overridable via the generic `E2E_HEALER_LLM_*` variables. Model ids are pinned as `provider/model`. Empty generic key and base URL lines fall back to the Hopscotch variables, but an empty `E2E_HEALER_LLM_MODEL=` line counts as set and is rejected, so comment it out or remove it when you copy `.env.example`. Structured calls send a strict `json_schema` response format, as for every OpenAI-compatible provider.
 
 ```bash
 E2E_HEALER_LLM_PROVIDER=hopscotch

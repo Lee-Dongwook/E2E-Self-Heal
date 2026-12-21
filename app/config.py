@@ -224,9 +224,11 @@ class Settings(BaseSettings):
             if "llm_model" not in explicit:
                 self.llm_model = self.nodecode_model
         elif self.llm_provider == "hopscotch":
-            if "llm_api_key" not in explicit and self.hopscotch_api_key:
+            # A blank generic key or endpoint (an empty line copied from .env.example) counts
+            # as unset.
+            if not self.llm_api_key.strip() and self.hopscotch_api_key:
                 self.llm_api_key = self.hopscotch_api_key
-            if "llm_base_url" not in explicit:
+            if "llm_base_url" not in explicit or not self.llm_base_url.strip():
                 self.llm_base_url = self.hopscotch_base_url
             if "llm_model" not in explicit:
                 self.llm_model = self.hopscotch_model
