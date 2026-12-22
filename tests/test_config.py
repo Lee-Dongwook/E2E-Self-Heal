@@ -46,7 +46,8 @@ def test_non_nvidia_provider_ignores_legacy_fields():
 
 
 @pytest.mark.parametrize(
-    "provider", ["nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter", "nodecode"]
+    "provider",
+    ["nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter", "nodecode", "hopscotch"],
 )
 def test_known_providers_are_accepted(provider):
     assert make_settings(llm_provider=provider, llm_model="test-model").llm_provider == provider
@@ -204,6 +205,83 @@ def test_nodecode_standard_environment_variables_are_supported(monkeypatch):
 def test_nodecode_blank_model_override_is_rejected():
     with pytest.raises(ValidationError, match="llm_model"):
         make_settings(llm_provider="nodecode", llm_model="   ")
+
+
+GENERIC_LLM_ENV = ("E2E_HEALER_LLM_API_KEY", "E2E_HEALER_LLM_BASE_URL", "E2E_HEALER_LLM_MODEL")
+HOPSCOTCH_ENV = (
+    "HOPSCOTCH_API_KEY",
+    "HOPSCOTCH_BASE_URL",
+    "HOPSCOTCH_MODEL",
+    "E2E_HEALER_HOPSCOTCH_API_KEY",
+    "E2E_HEALER_HOPSCOTCH_BASE_URL",
+    "E2E_HEALER_HOPSCOTCH_MODEL",
+)
+
+
+def clear_env(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
+    """Drop exported variables so a developer's shell cannot change the result."""
+    for name in names:
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_hopscotch_specific_settings_map_to_generic_fields(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *HOPSCOTCH_ENV)
+    settings = make_settings(
+        llm_provider="hopscotch",
+        hopscotch_api_key="hopscotch-test-key",
+    )
+
+    assert settings.llm_api_key == "hopscotch-test-key"
+    assert settings.llm_base_url == "https://api.hopscotchlabs.ai/v1"
+    assert settings.llm_model == "z-ai/glm-5.3"
+
+
+def test_hopscotch_generic_settings_override_specific_fields(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *HOPSCOTCH_ENV)
+    settings = make_settings(
+        llm_provider="hopscotch",
+        llm_api_key="generic-key",
+        llm_base_url="https://proxy.example.com/v1",
+        llm_model="custom-model",
+        hopscotch_api_key="hopscotch-ignored",
+        hopscotch_base_url="https://ignored.example.com/v1",
+        hopscotch_model="ignored-model",
+    )
+
+    assert settings.llm_api_key == "generic-key"
+    assert settings.llm_base_url == "https://proxy.example.com/v1"
+    assert settings.llm_model == "custom-model"
+
+
+def test_hopscotch_blank_generic_key_and_base_url_fall_back_to_dedicated_values(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *HOPSCOTCH_ENV)
+    monkeypatch.setenv("E2E_HEALER_LLM_API_KEY", "")
+    monkeypatch.setenv("E2E_HEALER_LLM_BASE_URL", "")
+    monkeypatch.setenv("HOPSCOTCH_API_KEY", "hopscotch-env-key")
+    monkeypatch.setenv("HOPSCOTCH_BASE_URL", "https://hopscotch.example.com/v1")
+
+    settings = make_settings(llm_provider="hopscotch")
+
+    assert settings.llm_api_key == "hopscotch-env-key"
+    assert settings.llm_base_url == "https://hopscotch.example.com/v1"
+
+
+def test_hopscotch_standard_environment_variables_are_supported(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV)
+    monkeypatch.setenv("HOPSCOTCH_API_KEY", "hopscotch-env-key")
+    monkeypatch.setenv("HOPSCOTCH_BASE_URL", "https://hopscotch.example.com/v1")
+    monkeypatch.setenv("HOPSCOTCH_MODEL", "google-aistudio/gemini-4-neon")
+
+    settings = make_settings(llm_provider="hopscotch")
+
+    assert settings.llm_api_key == "hopscotch-env-key"
+    assert settings.llm_base_url == "https://hopscotch.example.com/v1"
+    assert settings.llm_model == "google-aistudio/gemini-4-neon"
+
+
+def test_hopscotch_blank_model_override_is_rejected():
+    with pytest.raises(ValidationError, match="llm_model"):
+        make_settings(llm_provider="hopscotch", llm_model="   ")
 
 
 # --- redaction boundary configuration (#377) ----------------------------------------------

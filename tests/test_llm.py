@@ -95,6 +95,28 @@ def test_nodecode_missing_key_raises(monkeypatch):
         llm._build_chat_model("nodecode")
 
 
+def test_factory_builds_hopscotch_openai_compatible_client(monkeypatch):
+    monkeypatch.setattr(settings, "llm_provider", "hopscotch")
+    monkeypatch.setattr(settings, "llm_api_key", "hopscotch-test-key")
+    monkeypatch.setattr(settings, "llm_base_url", "https://api.hopscotchlabs.ai/v1")
+    monkeypatch.setattr(settings, "llm_model", "z-ai/glm-5.3")
+
+    model = llm._build_chat_model("hopscotch")
+
+    assert isinstance(model, ChatOpenAI)
+    assert model.model_name == "z-ai/glm-5.3"
+    assert str(model.openai_api_base) == "https://api.hopscotchlabs.ai/v1"
+
+
+def test_hopscotch_missing_key_raises(monkeypatch):
+    monkeypatch.setattr(settings, "llm_provider", "hopscotch")
+    monkeypatch.setattr(settings, "llm_api_key", "")
+    monkeypatch.setattr(settings, "llm_model", "z-ai/glm-5.3")
+
+    with pytest.raises(RuntimeError, match="E2E_HEALER_LLM_API_KEY"):
+        llm._build_chat_model("hopscotch")
+
+
 @pytest.fixture
 def recorded_requests() -> Iterator[tuple[str, list[dict[str, Any]]]]:
     """A local OpenAI-compatible endpoint that records each request body and answers validly."""
@@ -134,7 +156,7 @@ def recorded_requests() -> Iterator[tuple[str, list[dict[str, Any]]]]:
         server.shutdown()
 
 
-@pytest.mark.parametrize("provider", ["orcarouter", "nodecode"])
+@pytest.mark.parametrize("provider", ["orcarouter", "nodecode", "hopscotch"])
 def test_openai_compatible_providers_send_a_strict_json_schema(
     monkeypatch: pytest.MonkeyPatch,
     recorded_requests: tuple[str, list[dict[str, Any]]],
@@ -590,6 +612,8 @@ def test_a_configured_secret_never_reaches_the_provider_request(monkeypatch):
         ("orcarouter", "", "https://api.orcarouter.ai/v1"),
         ("nodecode", "", "https://api.nodecode.ai/v1"),
         ("nodecode", "https://proxy.example.com/v1", "https://proxy.example.com/v1"),
+        ("hopscotch", "", "https://api.hopscotchlabs.ai/v1"),
+        ("hopscotch", "https://proxy.example.com/v1", "https://proxy.example.com/v1"),
     ],
 )
 def test_resolved_endpoint_reports_what_the_client_actually_uses(

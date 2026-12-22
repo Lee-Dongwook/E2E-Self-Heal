@@ -6,7 +6,7 @@ from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LLMProvider = Literal[
-    "nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter", "nodecode"
+    "nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter", "nodecode", "hopscotch"
 ]
 # Mirrors app.shadow.redaction.MIN_CONFIGURED_SECRET_LENGTH; duplicated so configuration
 # validation does not import the redaction module (which imports these settings).
@@ -25,6 +25,7 @@ class Settings(BaseSettings):
         default="nvidia",
         description=(
             "LLM backend: nvidia | openai | anthropic | ollama | deepseek | orcarouter | nodecode"
+            " | hopscotch"
         ),
     )
     llm_api_key: str = Field(default="", description="API key for the selected provider")
@@ -97,6 +98,23 @@ class Settings(BaseSettings):
         default="nodecode-cyber-v1",
         validation_alias=AliasChoices("NODECODE_MODEL", "E2E_HEALER_NODECODE_MODEL"),
         description="Nodecode Cyber v1 model (used only when llm_provider=nodecode)",
+    )
+    # Hopscotch's own standard variable names, mapped onto the generic settings only when it
+    # is selected.
+    hopscotch_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("HOPSCOTCH_API_KEY", "E2E_HEALER_HOPSCOTCH_API_KEY"),
+        description="Hopscotch API key (used only when llm_provider=hopscotch)",
+    )
+    hopscotch_base_url: str = Field(
+        default="https://api.hopscotchlabs.ai/v1",
+        validation_alias=AliasChoices("HOPSCOTCH_BASE_URL", "E2E_HEALER_HOPSCOTCH_BASE_URL"),
+        description="Hopscotch OpenAI-compatible endpoint",
+    )
+    hopscotch_model: str = Field(
+        default="z-ai/glm-5.3",
+        validation_alias=AliasChoices("HOPSCOTCH_MODEL", "E2E_HEALER_HOPSCOTCH_MODEL"),
+        description="Hopscotch provider/model id (used only when llm_provider=hopscotch)",
     )
     # Redaction boundary: these values are replaced in prompts, structured logs, and the evidence
     # bundle, on top of the built-in credential patterns. Environment variables are resolved by
@@ -205,6 +223,15 @@ class Settings(BaseSettings):
                 self.llm_base_url = self.nodecode_base_url
             if "llm_model" not in explicit:
                 self.llm_model = self.nodecode_model
+        elif self.llm_provider == "hopscotch":
+            # A blank generic key or endpoint (an empty line copied from .env.example) counts
+            # as unset.
+            if not self.llm_api_key.strip() and self.hopscotch_api_key:
+                self.llm_api_key = self.hopscotch_api_key
+            if "llm_base_url" not in explicit or not self.llm_base_url.strip():
+                self.llm_base_url = self.hopscotch_base_url
+            if "llm_model" not in explicit:
+                self.llm_model = self.hopscotch_model
         return self
 
     @model_validator(mode="after")
