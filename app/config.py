@@ -6,7 +6,15 @@ from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LLMProvider = Literal[
-    "nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter", "nodecode", "hopscotch"
+    "nvidia",
+    "openai",
+    "anthropic",
+    "ollama",
+    "deepseek",
+    "orcarouter",
+    "nodecode",
+    "hopscotch",
+    "trustedrouter",
 ]
 # Mirrors app.shadow.redaction.MIN_CONFIGURED_SECRET_LENGTH; duplicated so configuration
 # validation does not import the redaction module (which imports these settings).
@@ -25,7 +33,7 @@ class Settings(BaseSettings):
         default="nvidia",
         description=(
             "LLM backend: nvidia | openai | anthropic | ollama | deepseek | orcarouter | nodecode"
-            " | hopscotch"
+            " | hopscotch | trustedrouter"
         ),
     )
     llm_api_key: str = Field(default="", description="API key for the selected provider")
@@ -115,6 +123,25 @@ class Settings(BaseSettings):
         default="z-ai/glm-5.3",
         validation_alias=AliasChoices("HOPSCOTCH_MODEL", "E2E_HEALER_HOPSCOTCH_MODEL"),
         description="Hopscotch provider/model id (used only when llm_provider=hopscotch)",
+    )
+    # TrustedRouter's own standard variable names, mapped onto the generic settings only when it
+    # is selected.
+    trustedrouter_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("TRUSTEDROUTER_API_KEY", "E2E_HEALER_TRUSTEDROUTER_API_KEY"),
+        description="TrustedRouter API key (used only when llm_provider=trustedrouter)",
+    )
+    trustedrouter_base_url: str = Field(
+        default="https://api.trustedrouter.com/v1",
+        validation_alias=AliasChoices(
+            "TRUSTEDROUTER_BASE_URL", "E2E_HEALER_TRUSTEDROUTER_BASE_URL"
+        ),
+        description="TrustedRouter OpenAI-compatible endpoint",
+    )
+    trustedrouter_model: str = Field(
+        default="deepseek/deepseek-v4-flash",
+        validation_alias=AliasChoices("TRUSTEDROUTER_MODEL", "E2E_HEALER_TRUSTEDROUTER_MODEL"),
+        description="TrustedRouter provider/model id (used only when llm_provider=trustedrouter)",
     )
     # Redaction boundary: these values are replaced in prompts, structured logs, and the evidence
     # bundle, on top of the built-in credential patterns. Environment variables are resolved by
@@ -232,6 +259,15 @@ class Settings(BaseSettings):
                 self.llm_base_url = self.hopscotch_base_url
             if "llm_model" not in explicit:
                 self.llm_model = self.hopscotch_model
+        elif self.llm_provider == "trustedrouter":
+            # A blank generic key or endpoint (an empty line copied from .env.example) counts
+            # as unset.
+            if not self.llm_api_key.strip() and self.trustedrouter_api_key:
+                self.llm_api_key = self.trustedrouter_api_key
+            if "llm_base_url" not in explicit or not self.llm_base_url.strip():
+                self.llm_base_url = self.trustedrouter_base_url
+            if "llm_model" not in explicit:
+                self.llm_model = self.trustedrouter_model
         return self
 
     @model_validator(mode="after")

@@ -35,6 +35,7 @@ from app.config import LLMProvider, settings
 from app.providers.hopscotch import HopscotchProvider
 from app.providers.nodecode import NodecodeProvider
 from app.providers.orcarouter import OrcaRouterProvider
+from app.providers.trustedrouter import TrustedRouterProvider
 from app.rate_limit import DEFAULT_COOLDOWN_SECONDS, Pacer, RateLimit, pacing_path, rate_limit_of
 from app.schemas import DiagnosisVerdictOutput, PatchOutput, ReviewOutput
 from app.shadow.redaction import redact_text, redact_value
@@ -64,6 +65,7 @@ _NVIDIA_DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
 _ORCAROUTER_DEFAULT_BASE_URL = "https://api.orcarouter.ai/v1"
 _NODECODE_DEFAULT_BASE_URL = "https://api.nodecode.ai/v1"
 _HOPSCOTCH_DEFAULT_BASE_URL = "https://api.hopscotchlabs.ai/v1"
+_TRUSTEDROUTER_DEFAULT_BASE_URL = "https://api.trustedrouter.com/v1"
 
 # DeepSeek's Responses API is stateless (no /v1 path) and currently supports only
 # deepseek-v4-flash.
@@ -72,8 +74,9 @@ _DEEPSEEK_DEFAULT_MODEL = "deepseek-v4-flash"
 
 # OpenAI's native Structured Outputs: strict json_schema guarantees the response matches the
 # requested schema. Providers on this list pass it explicitly; the other ChatOpenAI-based ones
-# (orcarouter, nodecode, hopscotch) send the same strict json_schema request anyway, because it is
-# langchain-openai's default method. Off the list, only non-OpenAI clients behave differently.
+# (orcarouter, nodecode, hopscotch, trustedrouter) send the same strict json_schema request
+# anyway, because it is langchain-openai's default method. Off the list, only non-OpenAI clients
+# behave differently.
 _STRICT_JSON_SCHEMA: dict[str, Any] = {"method": "json_schema", "strict": True}
 _STRICT_SCHEMA_PROVIDERS: frozenset[str] = frozenset({"openai", "nvidia"})
 
@@ -350,6 +353,8 @@ def resolved_endpoint(provider: LLMProvider) -> str:
         return settings.llm_base_url or _NODECODE_DEFAULT_BASE_URL
     if provider == "hopscotch":
         return settings.llm_base_url or _HOPSCOTCH_DEFAULT_BASE_URL
+    if provider == "trustedrouter":
+        return settings.llm_base_url or _TRUSTEDROUTER_DEFAULT_BASE_URL
     return settings.llm_base_url or _NVIDIA_DEFAULT_BASE_URL
 
 
@@ -492,6 +497,14 @@ def _build_chat_model(provider: LLMProvider) -> BaseChatModel:
         return HopscotchProvider(
             api_key=_require_key(),
             base_url=resolved_endpoint("hopscotch"),
+            model=settings.llm_model,
+            max_tokens=settings.llm_max_tokens,
+            timeout_seconds=settings.llm_timeout_seconds,
+        ).build_chat_model()
+    if provider == "trustedrouter":
+        return TrustedRouterProvider(
+            api_key=_require_key(),
+            base_url=resolved_endpoint("trustedrouter"),
             model=settings.llm_model,
             max_tokens=settings.llm_max_tokens,
             timeout_seconds=settings.llm_timeout_seconds,
