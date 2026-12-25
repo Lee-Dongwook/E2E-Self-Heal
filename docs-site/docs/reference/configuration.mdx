@@ -28,6 +28,7 @@ existing setups need no changes.
 | `orcarouter` | built-in | `E2E_HEALER_LLM_API_KEY` or `ORCAROUTER_API_KEY` | strict `json_schema` (LangChain default) | Default endpoint `https://api.orcarouter.ai/v1`. |
 | `nodecode` | built-in | `E2E_HEALER_LLM_API_KEY` or `NODECODE_API_KEY` | strict `json_schema` (LangChain default) | [Nodecode Cyber v1](https://nodecode.ai/docs/cyber); defaults to `https://api.nodecode.ai/v1` and `nodecode-cyber-v1`. |
 | `hopscotch` | built-in | `E2E_HEALER_LLM_API_KEY` or `HOPSCOTCH_API_KEY` | strict `json_schema` (LangChain default) | [Hopscotch](https://docs.hopscotchlabs.ai/integrations/overview) LLM router; defaults to `https://api.hopscotchlabs.ai/v1` and `z-ai/glm-5.3`. |
+| `trustedrouter` | built-in | `E2E_HEALER_LLM_API_KEY` or `TRUSTEDROUTER_API_KEY` | strict `json_schema` (LangChain default) | [TrustedRouter](https://trustedrouter.com/docs?utm_source=e2e-healer) LLM router; defaults to `https://api.trustedrouter.com/v1` and `deepseek/deepseek-v4-flash`. |
 
 `E2E_HEALER_LLM_PROVIDER` is a closed set; any other value is rejected at load. On a
 structured-output parse failure the engine retries with tenacity, then falls back to the Patch
@@ -97,7 +98,7 @@ DNS lookup, so a hostname that resolves to a private address is reported as `rem
 
 ### Hosted providers
 
-`openai`, `anthropic`, `deepseek`, `orcarouter`, `nodecode` and `hopscotch` send evidence to a third-party endpoint. Use
+`openai`, `anthropic`, `deepseek`, `orcarouter`, `nodecode`, `hopscotch` and `trustedrouter` send evidence to a third-party endpoint. Use
 them when that is intended, and configure the redaction boundary below for any value that must
 not leave the machine.
 
@@ -227,5 +228,8 @@ Secrets are never written to the JSON result, and `evidence.provenance.redaction
 | `HOPSCOTCH_API_KEY` | (none) | Hopscotch key, used when the provider is `hopscotch`. |
 | `HOPSCOTCH_BASE_URL` | `https://api.hopscotchlabs.ai/v1` | Hopscotch endpoint. |
 | `HOPSCOTCH_MODEL` | `z-ai/glm-5.3` | Hopscotch default model. |
+| `TRUSTEDROUTER_API_KEY` | (none) | TrustedRouter key, used when the provider is `trustedrouter`. |
+| `TRUSTEDROUTER_BASE_URL` | `https://api.trustedrouter.com/v1` | TrustedRouter endpoint. |
+| `TRUSTEDROUTER_MODEL` | `deepseek/deepseek-v4-flash` | TrustedRouter default model. |
 
 Generic `E2E_HEALER_LLM_*` values take precedence over the provider-specific ones.

@@ -47,7 +47,17 @@ def test_non_nvidia_provider_ignores_legacy_fields():
 
 @pytest.mark.parametrize(
     "provider",
-    ["nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter", "nodecode", "hopscotch"],
+    [
+        "nvidia",
+        "openai",
+        "anthropic",
+        "ollama",
+        "deepseek",
+        "orcarouter",
+        "nodecode",
+        "hopscotch",
+        "trustedrouter",
+    ],
 )
 def test_known_providers_are_accepted(provider):
     assert make_settings(llm_provider=provider, llm_model="test-model").llm_provider == provider
@@ -216,6 +226,14 @@ HOPSCOTCH_ENV = (
     "E2E_HEALER_HOPSCOTCH_BASE_URL",
     "E2E_HEALER_HOPSCOTCH_MODEL",
 )
+TRUSTEDROUTER_ENV = (
+    "TRUSTEDROUTER_API_KEY",
+    "TRUSTEDROUTER_BASE_URL",
+    "TRUSTEDROUTER_MODEL",
+    "E2E_HEALER_TRUSTEDROUTER_API_KEY",
+    "E2E_HEALER_TRUSTEDROUTER_BASE_URL",
+    "E2E_HEALER_TRUSTEDROUTER_MODEL",
+)
 
 
 def clear_env(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
@@ -282,6 +300,66 @@ def test_hopscotch_standard_environment_variables_are_supported(monkeypatch):
 def test_hopscotch_blank_model_override_is_rejected():
     with pytest.raises(ValidationError, match="llm_model"):
         make_settings(llm_provider="hopscotch", llm_model="   ")
+
+
+def test_trustedrouter_specific_settings_map_to_generic_fields(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *TRUSTEDROUTER_ENV)
+    settings = make_settings(
+        llm_provider="trustedrouter",
+        trustedrouter_api_key="trustedrouter-test-key",
+    )
+
+    assert settings.llm_api_key == "trustedrouter-test-key"
+    assert settings.llm_base_url == "https://api.trustedrouter.com/v1"
+    assert settings.llm_model == "deepseek/deepseek-v4-flash"
+
+
+def test_trustedrouter_generic_settings_override_specific_fields(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *TRUSTEDROUTER_ENV)
+    settings = make_settings(
+        llm_provider="trustedrouter",
+        llm_api_key="generic-key",
+        llm_base_url="https://proxy.example.com/v1",
+        llm_model="custom-model",
+        trustedrouter_api_key="trustedrouter-ignored",
+        trustedrouter_base_url="https://ignored.example.com/v1",
+        trustedrouter_model="ignored-model",
+    )
+
+    assert settings.llm_api_key == "generic-key"
+    assert settings.llm_base_url == "https://proxy.example.com/v1"
+    assert settings.llm_model == "custom-model"
+
+
+def test_trustedrouter_blank_generic_key_and_base_url_fall_back_to_dedicated_values(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *TRUSTEDROUTER_ENV)
+    monkeypatch.setenv("E2E_HEALER_LLM_API_KEY", "")
+    monkeypatch.setenv("E2E_HEALER_LLM_BASE_URL", "")
+    monkeypatch.setenv("TRUSTEDROUTER_API_KEY", "trustedrouter-env-key")
+    monkeypatch.setenv("TRUSTEDROUTER_BASE_URL", "https://trustedrouter.example.com/v1")
+
+    settings = make_settings(llm_provider="trustedrouter")
+
+    assert settings.llm_api_key == "trustedrouter-env-key"
+    assert settings.llm_base_url == "https://trustedrouter.example.com/v1"
+
+
+def test_trustedrouter_standard_environment_variables_are_supported(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV)
+    monkeypatch.setenv("TRUSTEDROUTER_API_KEY", "trustedrouter-env-key")
+    monkeypatch.setenv("TRUSTEDROUTER_BASE_URL", "https://trustedrouter.example.com/v1")
+    monkeypatch.setenv("TRUSTEDROUTER_MODEL", "google/gemini-4-neon")
+
+    settings = make_settings(llm_provider="trustedrouter")
+
+    assert settings.llm_api_key == "trustedrouter-env-key"
+    assert settings.llm_base_url == "https://trustedrouter.example.com/v1"
+    assert settings.llm_model == "google/gemini-4-neon"
+
+
+def test_trustedrouter_blank_model_override_is_rejected():
+    with pytest.raises(ValidationError, match="llm_model"):
+        make_settings(llm_provider="trustedrouter", llm_model="   ")
 
 
 # --- redaction boundary configuration (#377) ----------------------------------------------
