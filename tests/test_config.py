@@ -47,7 +47,17 @@ def test_non_nvidia_provider_ignores_legacy_fields():
 
 @pytest.mark.parametrize(
     "provider",
-    ["nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter", "nodecode", "hopscotch"],
+    [
+        "nvidia",
+        "openai",
+        "anthropic",
+        "ollama",
+        "deepseek",
+        "orcarouter",
+        "nodecode",
+        "hopscotch",
+        "martllm",
+    ],
 )
 def test_known_providers_are_accepted(provider):
     assert make_settings(llm_provider=provider, llm_model="test-model").llm_provider == provider
@@ -282,6 +292,63 @@ def test_hopscotch_standard_environment_variables_are_supported(monkeypatch):
 def test_hopscotch_blank_model_override_is_rejected():
     with pytest.raises(ValidationError, match="llm_model"):
         make_settings(llm_provider="hopscotch", llm_model="   ")
+
+
+MARTLLM_ENV = (
+    "MARTLLM_API_KEY",
+    "MARTLLM_BASE_URL",
+    "MARTLLM_MODEL",
+    "E2E_HEALER_MARTLLM_API_KEY",
+    "E2E_HEALER_MARTLLM_BASE_URL",
+    "E2E_HEALER_MARTLLM_MODEL",
+)
+
+
+def test_martllm_specific_settings_map_to_generic_fields(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *MARTLLM_ENV)
+    settings = make_settings(
+        llm_provider="martllm",
+        martllm_api_key="martllm-test-key",
+    )
+
+    assert settings.llm_api_key == "martllm-test-key"
+    assert settings.llm_base_url == "https://api.martllm.com/v1"
+    assert settings.llm_model == "deepseek/deepseek-v4-flash"
+
+
+def test_martllm_generic_settings_override_specific_fields(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV, *MARTLLM_ENV)
+    settings = make_settings(
+        llm_provider="martllm",
+        llm_api_key="generic-key",
+        llm_base_url="https://proxy.example.com/v1",
+        llm_model="custom-model",
+        martllm_api_key="martllm-ignored",
+        martllm_base_url="https://ignored.example.com/v1",
+        martllm_model="ignored-model",
+    )
+
+    assert settings.llm_api_key == "generic-key"
+    assert settings.llm_base_url == "https://proxy.example.com/v1"
+    assert settings.llm_model == "custom-model"
+
+
+def test_martllm_standard_environment_variables_are_supported(monkeypatch):
+    clear_env(monkeypatch, *GENERIC_LLM_ENV)
+    monkeypatch.setenv("MARTLLM_API_KEY", "martllm-env-key")
+    monkeypatch.setenv("MARTLLM_BASE_URL", "https://martllm.example.com/v1")
+    monkeypatch.setenv("MARTLLM_MODEL", "google/gemini-4-neon")
+
+    settings = make_settings(llm_provider="martllm")
+
+    assert settings.llm_api_key == "martllm-env-key"
+    assert settings.llm_base_url == "https://martllm.example.com/v1"
+    assert settings.llm_model == "google/gemini-4-neon"
+
+
+def test_martllm_blank_model_override_is_rejected():
+    with pytest.raises(ValidationError, match="llm_model"):
+        make_settings(llm_provider="martllm", llm_model="   ")
 
 
 # --- redaction boundary configuration (#377) ----------------------------------------------
