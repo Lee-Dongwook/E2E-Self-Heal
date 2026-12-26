@@ -408,7 +408,7 @@ HOPSCOTCH_API_KEY=your_hopscotch_api_key_here
 E2E_HEALER_LLM_PROVIDER=martllm
 MARTLLM_API_KEY=your-martllm-key
 E2E_HEALER_LLM_MODEL=deepseek/deepseek-v4-flash
-# # MARTLLM_BASE_URL=https://api.martllm.com/v1
+# MARTLLM_BASE_URL=https://api.martllm.com/v1
 ```
 
 ### Using Anthropic (Claude)
