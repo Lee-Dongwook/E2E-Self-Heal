@@ -6,7 +6,15 @@ from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LLMProvider = Literal[
-    "nvidia", "openai", "anthropic", "ollama", "deepseek", "orcarouter", "nodecode", "hopscotch"
+    "nvidia",
+    "openai",
+    "anthropic",
+    "ollama",
+    "deepseek",
+    "orcarouter",
+    "nodecode",
+    "hopscotch",
+    "martllm",
 ]
 # Mirrors app.shadow.redaction.MIN_CONFIGURED_SECRET_LENGTH; duplicated so configuration
 # validation does not import the redaction module (which imports these settings).
@@ -25,7 +33,7 @@ class Settings(BaseSettings):
         default="nvidia",
         description=(
             "LLM backend: nvidia | openai | anthropic | ollama | deepseek | orcarouter | nodecode"
-            " | hopscotch"
+            " | hopscotch | martllm"
         ),
     )
     llm_api_key: str = Field(default="", description="API key for the selected provider")
@@ -115,6 +123,23 @@ class Settings(BaseSettings):
         default="z-ai/glm-5.3",
         validation_alias=AliasChoices("HOPSCOTCH_MODEL", "E2E_HEALER_HOPSCOTCH_MODEL"),
         description="Hopscotch provider/model id (used only when llm_provider=hopscotch)",
+    )
+    # MartLLM's own standard variable names, mapped onto the generic settings only when it is
+    # selected.
+    martllm_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("MARTLLM_API_KEY", "E2E_HEALER_MARTLLM_API_KEY"),
+        description="MartLLM API key (used only when llm_provider=martllm)",
+    )
+    martllm_base_url: str = Field(
+        default="https://api.martllm.com/v1",
+        validation_alias=AliasChoices("MARTLLM_BASE_URL", "E2E_HEALER_MARTLLM_BASE_URL"),
+        description="MartLLM OpenAI-compatible endpoint",
+    )
+    martllm_model: str = Field(
+        default="deepseek/deepseek-v4-flash",
+        validation_alias=AliasChoices("MARTLLM_MODEL", "E2E_HEALER_MARTLLM_MODEL"),
+        description="MartLLM provider/model id (used only when llm_provider=martllm)",
     )
     # Redaction boundary: these values are replaced in prompts, structured logs, and the evidence
     # bundle, on top of the built-in credential patterns. Environment variables are resolved by
@@ -232,6 +257,14 @@ class Settings(BaseSettings):
                 self.llm_base_url = self.hopscotch_base_url
             if "llm_model" not in explicit:
                 self.llm_model = self.hopscotch_model
+        elif self.llm_provider == "martllm":
+            # Same as hopscotch: a blank generic key or endpoint counts as unset.
+            if not self.llm_api_key.strip() and self.martllm_api_key:
+                self.llm_api_key = self.martllm_api_key
+            if "llm_base_url" not in explicit or not self.llm_base_url.strip():
+                self.llm_base_url = self.martllm_base_url
+            if "llm_model" not in explicit:
+                self.llm_model = self.martllm_model
         return self
 
     @model_validator(mode="after")

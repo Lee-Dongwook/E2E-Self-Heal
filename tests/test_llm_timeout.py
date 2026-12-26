@@ -88,7 +88,7 @@ def _configure(monkeypatch: pytest.MonkeyPatch, provider: str, base_url: str) ->
 
 
 @pytest.mark.parametrize(
-    "provider", ["nvidia", "openai", "orcarouter", "nodecode", "hopscotch", "ollama"]
+    "provider", ["nvidia", "openai", "orcarouter", "nodecode", "hopscotch", "martllm", "ollama"]
 )
 def test_a_silent_provider_times_out_after_one_request(
     provider: llm.LLMProvider, silent_server: SilentServer, monkeypatch: pytest.MonkeyPatch
