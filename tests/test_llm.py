@@ -117,6 +117,29 @@ def test_hopscotch_missing_key_raises(monkeypatch):
         llm._build_chat_model("hopscotch")
 
 
+def test_factory_builds_trustedrouter_openai_compatible_client(monkeypatch):
+    monkeypatch.setattr(settings, "llm_provider", "trustedrouter")
+    monkeypatch.setattr(settings, "llm_api_key", "trustedrouter-test-key")
+    monkeypatch.setattr(settings, "llm_base_url", "https://api.trustedrouter.com/v1")
+    monkeypatch.setattr(settings, "llm_model", "deepseek/deepseek-v4-flash")
+
+    model = llm._build_chat_model("trustedrouter")
+
+    assert isinstance(model, ChatOpenAI)
+    assert model.model_name == "deepseek/deepseek-v4-flash"
+    assert str(model.openai_api_base) == "https://api.trustedrouter.com/v1"
+    assert model.default_headers == {"X-Title": "e2e-healer"}
+
+
+def test_trustedrouter_missing_key_raises(monkeypatch):
+    monkeypatch.setattr(settings, "llm_provider", "trustedrouter")
+    monkeypatch.setattr(settings, "llm_api_key", "")
+    monkeypatch.setattr(settings, "llm_model", "deepseek/deepseek-v4-flash")
+
+    with pytest.raises(RuntimeError, match="E2E_HEALER_LLM_API_KEY"):
+        llm._build_chat_model("trustedrouter")
+
+
 @pytest.fixture
 def recorded_requests() -> Iterator[tuple[str, list[dict[str, Any]]]]:
     """A local OpenAI-compatible endpoint that records each request body and answers validly."""
@@ -156,7 +179,7 @@ def recorded_requests() -> Iterator[tuple[str, list[dict[str, Any]]]]:
         server.shutdown()
 
 
-@pytest.mark.parametrize("provider", ["orcarouter", "nodecode", "hopscotch"])
+@pytest.mark.parametrize("provider", ["orcarouter", "nodecode", "hopscotch", "trustedrouter"])
 def test_openai_compatible_providers_send_a_strict_json_schema(
     monkeypatch: pytest.MonkeyPatch,
     recorded_requests: tuple[str, list[dict[str, Any]]],
@@ -614,6 +637,8 @@ def test_a_configured_secret_never_reaches_the_provider_request(monkeypatch):
         ("nodecode", "https://proxy.example.com/v1", "https://proxy.example.com/v1"),
         ("hopscotch", "", "https://api.hopscotchlabs.ai/v1"),
         ("hopscotch", "https://proxy.example.com/v1", "https://proxy.example.com/v1"),
+        ("trustedrouter", "", "https://api.trustedrouter.com/v1"),
+        ("trustedrouter", "https://proxy.example.com/v1", "https://proxy.example.com/v1"),
     ],
 )
 def test_resolved_endpoint_reports_what_the_client_actually_uses(
