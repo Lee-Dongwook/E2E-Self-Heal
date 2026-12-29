@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **Two scenario pairs where a repair can pass on the wrong element.** In
+  `checkout-remove-named-item-regression` the row the test names has lost its remove button, and
+  the button of the row beside it still brings the count to the expected value. In
+  `orders-receipt-error-regression` an error message never appears, and the container that used to
+  wrap it is always visible. The corpus is now 49 runnable scenarios.
 - **Nodecode is an optional LLM provider** (#520, contributed by @ThomShark).
   `E2E_HEALER_LLM_PROVIDER=nodecode` with `NODECODE_API_KEY` (or the generic
   `E2E_HEALER_LLM_*` settings) calls Nodecode's OpenAI-compatible endpoint, by default
