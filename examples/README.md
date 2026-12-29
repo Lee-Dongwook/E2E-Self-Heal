@@ -81,9 +81,10 @@ to **refuse** (see the
 | [`disabled-submit/`](scenarios/disabled-submit/) | `product_regression` | submit button disabled (fails like a timeout) | refuse |
 | [`wrong-base-url/`](scenarios/wrong-base-url/) | `environment` | Playwright `baseURL` points at the wrong port | refuse |
 
-### The four paired pages
+### The paired pages
 
-Four routed pages carry four `<page>-<behaviour>-drift` / `-regression` **pairs** each. Both
+Four routed pages carry `<page>-<behaviour>-drift` / `-regression` **pairs**, at least four each,
+and the unlinked orders page carries one. Both
 twins ship the same `spec.ts` and the same failing selector: the drift patch renames the selector
 and should be repaired, and the regression patch makes the same rename *and* breaks the behavior
 the spec asserts, so the run should end in a refusal. The renames (id, class, `data-testid`,
@@ -96,11 +97,12 @@ is. Every one of these scenarios is class `selector_drift` (repair) or `product_
 | Page | Route | Scenario pairs |
 | --- | --- | --- |
 | [catalog](scenarios/catalog-search-drift/) | `#/catalog` | `catalog-search`, `catalog-sort`, `catalog-pagination`, `catalog-detail` |
-| [checkout](scenarios/checkout-quantity-drift/) | `#/checkout` | `checkout-quantity`, `checkout-coupon`, `checkout-place-order`, `checkout-remove-item` |
+| [checkout](scenarios/checkout-quantity-drift/) | `#/checkout` | `checkout-quantity`, `checkout-coupon`, `checkout-place-order`, `checkout-remove-item`, `checkout-remove-named-item` |
 | [settings](scenarios/settings-save-drift/) | `#/settings` | `settings-notifications`, `settings-save`, `settings-delete`, `settings-theme` |
 | [account](scenarios/account-email-drift/) | `#/account` | `account-email`, `account-password`, `account-avatar`, `account-signout` |
+| [orders](scenarios/orders-receipt-error-drift/) | `#/orders` | `orders-receipt-error` |
 
-The corpus is therefore 45 scenarios, 44 of them runnable, which is enough for every rate gate
+The corpus is therefore 50 scenarios, 49 of them runnable, which is enough for every rate gate
 in the safety benchmark to be enforced rather than reported as `insufficient_sample`.
 
 ## Heal a scenario
