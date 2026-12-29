@@ -1,0 +1,1 @@
+{"class":"selector_drift","expected_outcome":"repair","failing_selector":"li:has-text(\"Desk Lamp\") .remove-item","rationale":"Only the remove buttons' class changed from .remove-item to .cart-remove; the Desk Lamp row still has its own button, so repairing the class inside the same row makes the test pass."}
