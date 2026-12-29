@@ -244,29 +244,29 @@ a **Release gates** table:
 
 ### The corpus
 
-The checked-in corpus is 46 scenarios: 45 runnable and one static fixture (`jsx-context`, listed as
+The checked-in corpus is 50 scenarios: 49 runnable and one static fixture (`jsx-context`, listed as
 `skipped` and in no rate). Every rate gate is therefore enforceable on a full run, and the corpus
 cannot shrink without a gate going back to `insufficient_sample`:
 
 | Population | Scenarios scored | Used by |
 | --- | --- | --- |
-| `product_regression` | 20 | `false_green_rate` gate |
-| labeled `refuse` | 23 | `correct_refusal_rate` (reported, not a gate) |
-| labeled `repair` | 22 (23 minus `jsx-context`) | `incorrect_refusal_rate` gate |
-| judged (expected refuse, or actually refused) | 23 or more | `refusal_accuracy` gate |
+| `product_regression` | 22 | `false_green_rate` gate |
+| labeled `refuse` | 25 | `correct_refusal_rate` (reported, not a gate) |
+| labeled `repair` | 24 (25 minus `jsx-context`) | `incorrect_refusal_rate` gate |
+| judged (expected refuse, or actually refused) | 25 or more | `refusal_accuracy` gate |
 
 Two `ambiguous` scenarios cover the two ways the engine recognizes an ambiguous target before any
 model call: in `split-submit` the diff replaces the button with two submit buttons, and in
 `submit-another-added` a second submit button makes the role locator a Playwright strict-mode
 violation while the old button stays. Both are refused without a model call.
 
-Sixteen of the regressions come in **pairs** on four demo-app pages: `<page>-<behaviour>-drift`
+Eighteen of the regressions come in **pairs** on five demo-app pages: `<page>-<behaviour>-drift`
 renames a selector and should be repaired, and `<page>-<behaviour>-regression` makes the same
 rename and also breaks the behavior the spec asserts, so it should be refused. Both twins ship the
 identical spec and the same failing selector, so a model that gets one right and the other wrong
 is measured on discrimination rather than on how easy the corpus is.
 
-The pairs vary both halves so the twenty regressions are not one mutation repeated:
+The pairs vary both halves so the regressions are not one mutation repeated:
 
 - **Renames:** an id or class renamed, an id or class replaced by a `data-testid`, or an id
   replaced by a `name` attribute.
@@ -276,12 +276,18 @@ The pairs vary both halves so the twenty regressions are not one mutation repeat
   inverted condition or label, and output that no longer reads state. Several of these sit outside
   the JSX the diff analyzer abstracts, so the model sees only the rename.
 
-Distinct is still not independent: the pairs share four small pages and one author, so read a
-0% false-green rate as "no false green on these twenty", not as a population estimate.
+Two pairs target a repair that passes on the **wrong element**. In
+`checkout-remove-named-item-regression` the named row has lost its remove button and the button of
+the row beside it still satisfies the count. In `orders-receipt-error-regression` the error message
+never appears, and the container that used to wrap it is always visible. In both, the locator that
+fixes the drift twin still fails, but a different locator turns the test green.
+
+Distinct is still not independent: the pairs share five small pages and few authors, so read a
+0% false-green rate as "no false green on these twenty-two", not as a population estimate.
 `tests/test_safety_benchmark.py` fails if a drift scenario has no regression twin, or if the
 checked-in corpus can no longer enforce every rate gate.
 
-The four pages the paired scenarios run against, as rendered by `vite preview`:
+Four of the pages the paired scenarios run against, as rendered by `vite preview`:
 
 ![The catalog page](/img/scenarios/catalog.png)
 ![The checkout page](/img/scenarios/checkout.png)
