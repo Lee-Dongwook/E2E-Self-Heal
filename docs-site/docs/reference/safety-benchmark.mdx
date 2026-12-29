@@ -245,8 +245,9 @@ a **Release gates** table:
 ### The corpus
 
 The checked-in corpus is 50 scenarios: 49 runnable and one static fixture (`jsx-context`, listed as
-`skipped` and in no rate). Every rate gate is therefore enforceable on a full run, and the corpus
-cannot shrink without a gate going back to `insufficient_sample`:
+`skipped` and in no rate). Every rate gate is therefore enforceable on a full run. The tightest one
+is `false_green_rate`: the corpus can lose two product regressions, and losing a third sends that
+gate back to `insufficient_sample`:
 
 | Population | Scenarios scored | Used by |
 | --- | --- | --- |
