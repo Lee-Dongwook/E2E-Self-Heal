@@ -31,6 +31,15 @@ All notable changes to this project are documented here. The format is based on
   pins in the README and the docs site, so `docs/RELEASING.md` now has the tag pushed on the
   release pull request's head once its CI (including `examples-heal`) passes, and the merge done
   with a merge commit so the tagged commit lands on `main` unchanged.
+- **The default NVIDIA model is now `nvidia/nemotron-3.5-super-vl-120b-a12b`** (#536). The
+  previous default, `minimaxai/minimax-m3.1-flash`, stopped answering reliably on the free tier
+  (timeouts and `429`s; CI's single-scenario heal could not finish in 20 minutes). On the full
+  safety benchmark Nemotron 3.5 Super scored all 45 scenarios as labeled with every gate passing,
+  but about 5 times slower than Gemini 3.5 Flash-Lite; that run was split in two and its report
+  rebuilt from both halves. Existing NVIDIA keys keep working. To keep the old model, set
+  `E2E_HEALER_LLM_MODEL=minimaxai/minimax-m3.1-flash`. Setting only the legacy
+  `E2E_HEALER_NVIDIA_MODEL` is not enough in a `.env` copied from `.env.example`: its blank
+  `E2E_HEALER_LLM_MODEL=` line counts as set, and the run stops with `llm_model must be set`.
 
 ### Fixed
 - **The product API accepts authenticated uploads** (#353). Its GitHub Actions OIDC authentication

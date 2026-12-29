@@ -20,7 +20,7 @@ existing setups need no changes.
 
 | Provider | Install | Required credentials | Structured outputs | Notes |
 | --- | --- | --- | --- | --- |
-| `nvidia` | built-in (default) | `E2E_HEALER_LLM_API_KEY` or legacy `NVIDIA_API_KEY` | strict `json_schema` | OpenAI-compatible NIM endpoint; default model `minimaxai/minimax-m3.1-flash`. |
+| `nvidia` | built-in (default) | `E2E_HEALER_LLM_API_KEY` or legacy `NVIDIA_API_KEY` | strict `json_schema` | OpenAI-compatible NIM endpoint; default model `nvidia/nemotron-3.5-super-vl-120b-a12b`. |
 | `openai` | built-in | `E2E_HEALER_LLM_API_KEY` or `OPENAI_API_KEY` | strict `json_schema` | Set `E2E_HEALER_LLM_BASE_URL` for Azure or any OpenAI-compatible server. |
 | `anthropic` | `ai-driven-e2e[anthropic]` | `E2E_HEALER_LLM_API_KEY` or `ANTHROPIC_API_KEY` | tool-use | No configurable endpoint; schema enforced through Claude tool-use. |
 | `ollama` | `ai-driven-e2e[ollama]` | none (local) | native JSON-schema `format` | Fully offline; default endpoint `http://localhost:11434`. |
@@ -105,7 +105,8 @@ not leave the machine.
 ### Free hosted tiers
 
 These free tiers were measured with the full [safety benchmark](safety-benchmark) corpus
-(`--apply-patches --jobs 1`, one run each) in October 2026. Free limits change without notice, and
+(`--apply-patches --jobs 1`, one run each), in October 2026 unless the row says otherwise. Free
+limits and the models a tier serves change without notice, and
 each provider shows your current ones only in its console. Run one scenario at a time on any of
 them (`--jobs 1`): their per-minute limits reject parallel runs. With `--jobs` above 1, set
 `E2E_HEALER_LLM_REQUESTS_PER_MINUTE` to the tier's per-minute limit (15 on Gemini) so the workers
@@ -115,7 +116,8 @@ share it.
 | --- | --- | --- |
 | Google `gemini-3.5-flash-lite` | All 44 scenarios as labeled, every gate passing, 19 minutes. The CI benchmark uses it. | 15 requests per minute, 500 per day per Google Cloud project (resets at midnight Pacific). One run is about 150-250 requests. |
 | Groq `qwen/qwen3.8-27b` | All 36 answered scenarios correct, 8 provider errors at the end of the run, 42 minutes. | Daily limit apparently below one full run. See your account's limits page. |
-| NVIDIA `minimaxai/minimax-m3.1-flash` (the default) | 42 of 44 as labeled, `refusal_accuracy` 91.7% (gate: 95%), no errors, 106 minutes. | About 40 requests per minute; four parallel workers got `429` on almost every call. |
+| NVIDIA `nvidia/nemotron-3.5-super-vl-120b-a12b` (the default) | December 2026: all 45 scenarios as labeled, every gate passing, 100 minutes (the run was split in two and its report rebuilt from both halves). About 5 times slower than Gemini; refusing a product regression often takes 3-9 minutes. | No `429` in 189 calls at `--jobs 1`. |
+| NVIDIA `minimaxai/minimax-m3.1-flash` (the default until December 2026) | 42 of 44 as labeled, `refusal_accuracy` 91.7% (gate: 95%), no errors, 106 minutes. In December 2026 its calls timed out or got `429`, and a single-scenario heal could not finish in 20 minutes. | About 40 requests per minute; four parallel workers got `429` on almost every call. |
 
 ```bash
 # Google AI Studio (key from https://aistudio.google.com/apikey)
@@ -221,7 +223,7 @@ Secrets are never written to the JSON result, and `evidence.provenance.redaction
 | --- | --- | --- |
 | `E2E_HEALER_NVIDIA_API_KEY` | — | Legacy NVIDIA NIM key; folded into `LLM_API_KEY` when the provider is `nvidia`. |
 | `E2E_HEALER_NVIDIA_BASE_URL` | `https://integrate.api.nvidia.com/v1` | Legacy OpenAI-compatible endpoint. |
-| `E2E_HEALER_NVIDIA_MODEL` | `minimaxai/minimax-m3.1-flash` | Legacy default model. |
+| `E2E_HEALER_NVIDIA_MODEL` | `nvidia/nemotron-3.5-super-vl-120b-a12b` | Legacy default model. |
 | `E2E_HEALER_NVIDIA_MAX_TOKENS` | `4096` | Legacy token cap. |
 | `ORCAROUTER_API_KEY` | — | OrcaRouter key, used when the provider is `orcarouter`. |
 | `ORCAROUTER_BASE_URL` | `https://api.orcarouter.ai/v1` | OrcaRouter endpoint. |
