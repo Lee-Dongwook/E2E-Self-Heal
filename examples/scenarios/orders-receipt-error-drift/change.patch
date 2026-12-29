@@ -1,0 +1,17 @@
+diff --git a/examples/demo-app/src/components/orders/OrderReceipt.tsx b/examples/demo-app/src/components/orders/OrderReceipt.tsx
+index 53e641e..7ad31a2 100644
+--- a/examples/demo-app/src/components/orders/OrderReceipt.tsx
++++ b/examples/demo-app/src/components/orders/OrderReceipt.tsx
+@@ -20,10 +20,10 @@ export function OrderReceipt() {
+             value={email}
+             onChange={(event) => setEmail(event.target.value)}
+             aria-invalid={status === "Rejected"}
+-            aria-describedby={status === "Rejected" ? "receipt-error" : undefined}
++            aria-describedby={status === "Rejected" ? "receipt-email-error" : undefined}
+           />
+         </label>
+-        {status === "Rejected" && <p id="receipt-error">Enter a full email address</p>}
++        {status === "Rejected" && <p id="receipt-email-error">Enter a full email address</p>}
+       </div>
+       <button id="send-receipt" type="button" onClick={sendReceipt}>
+         Send receipt
