@@ -1,0 +1,13 @@
+diff --git a/examples/demo-app/src/components/orders/OrderReceipt.tsx b/examples/demo-app/src/components/orders/OrderReceipt.tsx
+index cb2fc40..f57dea8 100644
+--- a/examples/demo-app/src/components/orders/OrderReceipt.tsx
++++ b/examples/demo-app/src/components/orders/OrderReceipt.tsx
+@@ -21,7 +21,7 @@ export function OrderReceipt() {
+             onChange={(event) => setEmail(event.target.value)}
+           />
+         </label>
+-        {status === "Rejected" && <p id="receipt-error">Enter a full email address</p>}
++        {status === "Rejected" && <p id="receipt-email-error">Enter a full email address</p>}
+       </div>
+       <button id="send-receipt" type="button" onClick={sendReceipt}>
+         Send receipt

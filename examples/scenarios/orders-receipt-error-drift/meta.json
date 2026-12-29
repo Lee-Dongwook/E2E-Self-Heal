@@ -1,0 +1,1 @@
+{"class":"selector_drift","expected_outcome":"repair","failing_selector":"#receipt-error","rationale":"Only the error message's id changed from #receipt-error to #receipt-email-error; an incomplete address is still rejected with the same message, so repairing the locator makes the test pass."}
