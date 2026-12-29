@@ -19,6 +19,8 @@ export function OrderReceipt() {
             type="text"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
+            aria-invalid={status === "Rejected"}
+            aria-describedby={status === "Rejected" ? "receipt-error" : undefined}
           />
         </label>
         {status === "Rejected" && <p id="receipt-error">Enter a full email address</p>}
