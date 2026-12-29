@@ -1,0 +1,21 @@
+diff --git a/examples/demo-app/src/components/checkout/CheckoutRemoveItem.tsx b/examples/demo-app/src/components/checkout/CheckoutRemoveItem.tsx
+index b64a2c1..379b3bb 100644
+--- a/examples/demo-app/src/components/checkout/CheckoutRemoveItem.tsx
++++ b/examples/demo-app/src/components/checkout/CheckoutRemoveItem.tsx
+@@ -18,9 +18,13 @@ export function CheckoutRemoveItem() {
+         {items.map((item) => (
+           <li key={item}>
+             {item}
+-            <button className="remove-item" type="button" onClick={() => removeItem(item)}>
+-              Remove
+-            </button>
++            {item === "Desk Lamp" ? (
++              <span className="cart-locked">Reserved</span>
++            ) : (
++              <button className="cart-remove" type="button" onClick={() => removeItem(item)}>
++                Remove
++              </button>
++            )}
+           </li>
+         ))}
+       </ul>
