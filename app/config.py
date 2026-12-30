@@ -75,7 +75,7 @@ class Settings(BaseSettings):
         description="NVIDIA OpenAI-compatible endpoint (legacy)",
     )
     nvidia_model: str = Field(
-        default="minimaxai/minimax-m3.1-flash",
+        default="nvidia/nemotron-3.5-super-vl-120b-a12b",
         description="Structured-Outputs-capable model (legacy)",
     )
     nvidia_max_tokens: int = Field(
