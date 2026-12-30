@@ -19,6 +19,9 @@ LLMProvider = Literal[
 # Mirrors app.shadow.redaction.MIN_CONFIGURED_SECRET_LENGTH; duplicated so configuration
 # validation does not import the redaction module (which imports these settings).
 MIN_SENSITIVE_VALUE_LENGTH = 4
+# Generic settings a provider's own values back-fill. A blank one (an empty line copied from
+# .env.example) counts as unset, so it never hides the provider's default.
+_GENERIC_LLM_TEXT_FIELDS = frozenset({"llm_api_key", "llm_base_url", "llm_model"})
 
 
 class Settings(BaseSettings):
@@ -226,9 +229,13 @@ class Settings(BaseSettings):
         """Fold provider-specific values into generic LLM settings when selected.
 
         Only fields the user did not set explicitly are back-filled, so an explicit llm_*
-        override always wins over the legacy default.
+        override always wins over the provider default. A blank generic value counts as unset.
         """
-        explicit = self.model_fields_set
+        explicit = {
+            name
+            for name in self.model_fields_set
+            if name not in _GENERIC_LLM_TEXT_FIELDS or getattr(self, name).strip()
+        }
         if self.llm_provider == "nvidia":
             if "llm_api_key" not in explicit and self.nvidia_api_key:
                 self.llm_api_key = self.nvidia_api_key
@@ -251,20 +258,16 @@ class Settings(BaseSettings):
             if "llm_model" not in explicit:
                 self.llm_model = self.nodecode_model
         elif self.llm_provider == "hopscotch":
-            # A blank generic key or endpoint (an empty line copied from .env.example) counts
-            # as unset.
-            if not self.llm_api_key.strip() and self.hopscotch_api_key:
+            if "llm_api_key" not in explicit and self.hopscotch_api_key:
                 self.llm_api_key = self.hopscotch_api_key
-            if "llm_base_url" not in explicit or not self.llm_base_url.strip():
+            if "llm_base_url" not in explicit:
                 self.llm_base_url = self.hopscotch_base_url
             if "llm_model" not in explicit:
                 self.llm_model = self.hopscotch_model
         elif self.llm_provider == "trustedrouter":
-            # A blank generic key or endpoint (an empty line copied from .env.example) counts
-            # as unset.
-            if not self.llm_api_key.strip() and self.trustedrouter_api_key:
+            if "llm_api_key" not in explicit and self.trustedrouter_api_key:
                 self.llm_api_key = self.trustedrouter_api_key
-            if "llm_base_url" not in explicit or not self.llm_base_url.strip():
+            if "llm_base_url" not in explicit:
                 self.llm_base_url = self.trustedrouter_base_url
             if "llm_model" not in explicit:
                 self.llm_model = self.trustedrouter_model

@@ -1,5 +1,7 @@
 """Provider-neutral LLM configuration: generic llm_* fields and nvidia_* back-compat."""
 
+import os
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -7,6 +9,8 @@ from pydantic import ValidationError
 
 from app.config import MIN_SENSITIVE_VALUE_LENGTH, Settings
 from app.shadow.redaction import MIN_CONFIGURED_SECRET_LENGTH
+
+ENV_EXAMPLE = Path(__file__).resolve().parents[1] / ".env.example"
 
 
 def make_settings(**overrides: Any) -> Settings:
@@ -128,9 +132,32 @@ def test_provider_without_model_is_rejected(provider):
 
 
 @pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
-def test_blank_model_is_rejected(blank):
+def test_blank_model_without_provider_default_is_rejected(blank):
     with pytest.raises(ValidationError, match="llm_model"):
-        make_settings(llm_model=blank)
+        make_settings(llm_provider="openai", llm_model=blank)
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_blank_generic_values_fall_back_to_nvidia_defaults(blank):
+    # Empty lines copied from .env.example must not hide the NVIDIA key, endpoint or model.
+    settings = make_settings(
+        llm_api_key=blank, llm_base_url=blank, llm_model=blank, nvidia_api_key="nvapi-legacy"
+    )
+    assert settings.llm_api_key == "nvapi-legacy"
+    assert settings.llm_base_url == settings.nvidia_base_url
+    assert settings.llm_model == settings.nvidia_model
+
+
+def test_copied_env_example_loads_with_default_provider(monkeypatch):
+    for name in list(os.environ):
+        if name.startswith("E2E_HEALER_"):
+            monkeypatch.delenv(name)
+    settings = Settings(_env_file=ENV_EXAMPLE)  # type: ignore[call-arg]
+    assert settings.llm_provider == "nvidia"
+    assert settings.llm_model == settings.nvidia_model
+    # No placeholder key may stand in for a real one: an unedited copy must report a missing
+    # key, not send "nvapi-..." to the provider.
+    assert settings.llm_api_key == ""
 
 
 def test_nvidia_provider_gets_legacy_default_model():
@@ -212,9 +239,9 @@ def test_nodecode_standard_environment_variables_are_supported(monkeypatch):
     assert settings.llm_model == "nodecode-cyber-v1"
 
 
-def test_nodecode_blank_model_override_is_rejected():
-    with pytest.raises(ValidationError, match="llm_model"):
-        make_settings(llm_provider="nodecode", llm_model="   ")
+def test_nodecode_blank_model_falls_back_to_default():
+    settings = make_settings(llm_provider="nodecode", llm_model="   ")
+    assert settings.llm_model == settings.nodecode_model
 
 
 GENERIC_LLM_ENV = ("E2E_HEALER_LLM_API_KEY", "E2E_HEALER_LLM_BASE_URL", "E2E_HEALER_LLM_MODEL")
@@ -297,9 +324,9 @@ def test_hopscotch_standard_environment_variables_are_supported(monkeypatch):
     assert settings.llm_model == "google-aistudio/gemini-4-neon"
 
 
-def test_hopscotch_blank_model_override_is_rejected():
-    with pytest.raises(ValidationError, match="llm_model"):
-        make_settings(llm_provider="hopscotch", llm_model="   ")
+def test_hopscotch_blank_model_falls_back_to_default():
+    settings = make_settings(llm_provider="hopscotch", llm_model="   ")
+    assert settings.llm_model == settings.hopscotch_model
 
 
 def test_trustedrouter_specific_settings_map_to_generic_fields(monkeypatch):
@@ -357,9 +384,9 @@ def test_trustedrouter_standard_environment_variables_are_supported(monkeypatch)
     assert settings.llm_model == "google/gemini-4-neon"
 
 
-def test_trustedrouter_blank_model_override_is_rejected():
-    with pytest.raises(ValidationError, match="llm_model"):
-        make_settings(llm_provider="trustedrouter", llm_model="   ")
+def test_trustedrouter_blank_model_falls_back_to_default():
+    settings = make_settings(llm_provider="trustedrouter", llm_model="   ")
+    assert settings.llm_model == settings.trustedrouter_model
 
 
 # --- redaction boundary configuration (#377) ----------------------------------------------

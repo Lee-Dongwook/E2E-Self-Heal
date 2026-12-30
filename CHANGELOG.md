@@ -33,6 +33,15 @@ All notable changes to this project are documented here. The format is based on
   with a merge commit so the tagged commit lands on `main` unchanged.
 
 ### Fixed
+- **A `.env` copied from `.env.example` works without edits beyond the key** (#542). Its
+  blank `E2E_HEALER_LLM_MODEL=` line used to count as set, so the provider's default model was
+  skipped and the run stopped with `llm_model must be set`. Blank (empty or whitespace)
+  `E2E_HEALER_LLM_API_KEY`, `E2E_HEALER_LLM_BASE_URL` and `E2E_HEALER_LLM_MODEL` values now
+  count as unset for every provider, so the NVIDIA, Nodecode, Hopscotch and TrustedRouter
+  defaults and the legacy `E2E_HEALER_NVIDIA_API_KEY` apply. Providers without a default model
+  still reject a blank one. The legacy `E2E_HEALER_NVIDIA_*` lines in `.env.example` are now
+  commented out, so a fresh copy neither sends their `nvapi-...` placeholder as a key nor pins
+  the model; existing `.env` files are unaffected.
 - **The product API accepts authenticated uploads** (#353). Its GitHub Actions OIDC authentication
   (#370) was merged into a stacked branch two minutes after that branch's own pull request had
   merged, so it never reached `main`: `POST /v1/runs` rejected every upload with 403 while the
