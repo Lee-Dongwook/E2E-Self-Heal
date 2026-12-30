@@ -148,6 +148,17 @@ def test_blank_generic_values_fall_back_to_nvidia_defaults(blank):
     assert settings.llm_model == settings.nvidia_model
 
 
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "deepseek", "ollama"])
+def test_whitespace_key_and_base_url_count_as_unset_without_a_provider_default(provider):
+    # app.llm falls back to OPENAI_API_KEY and friends only when llm_api_key is falsy, so a
+    # whitespace value left in place would be sent as the key.
+    settings = make_settings(
+        llm_provider=provider, llm_api_key="   ", llm_base_url=" \t", llm_model="some-model"
+    )
+    assert settings.llm_api_key == ""
+    assert settings.llm_base_url == ""
+
+
 def test_copied_env_example_loads_with_default_provider(monkeypatch):
     for name in list(os.environ):
         if name.startswith("E2E_HEALER_"):

@@ -229,12 +229,17 @@ class Settings(BaseSettings):
         """Fold provider-specific values into generic LLM settings when selected.
 
         Only fields the user did not set explicitly are back-filled, so an explicit llm_*
-        override always wins over the provider default. A blank generic value counts as unset.
+        override always wins over the provider default. A blank generic value counts as unset:
+        it is cleared here, so neither this back-fill nor a later truthiness check (a key's
+        environment-variable fallback, for one) mistakes whitespace for a configured value.
         """
+        for name in _GENERIC_LLM_TEXT_FIELDS:
+            if not getattr(self, name).strip():
+                setattr(self, name, "")
         explicit = {
             name
             for name in self.model_fields_set
-            if name not in _GENERIC_LLM_TEXT_FIELDS or getattr(self, name).strip()
+            if name not in _GENERIC_LLM_TEXT_FIELDS or getattr(self, name)
         }
         if self.llm_provider == "nvidia":
             if "llm_api_key" not in explicit and self.nvidia_api_key:
