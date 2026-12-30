@@ -42,9 +42,7 @@ All notable changes to this project are documented here. The format is based on
   safety benchmark Nemotron 3.5 Super scored all 45 scenarios as labeled with every gate passing,
   but about 5 times slower than Gemini 3.5 Flash-Lite; that run was split in two and its report
   rebuilt from both halves. Existing NVIDIA keys keep working. To keep the old model, set
-  `E2E_HEALER_LLM_MODEL=minimaxai/minimax-m3.1-flash`. Setting only the legacy
-  `E2E_HEALER_NVIDIA_MODEL` is not enough in a `.env` copied from `.env.example`: its blank
-  `E2E_HEALER_LLM_MODEL=` line counts as set, and the run stops with `llm_model must be set`.
+  `E2E_HEALER_LLM_MODEL=minimaxai/minimax-m3.1-flash`.
 
 ### Fixed
 - **A `.env` copied from `.env.example` works without edits beyond the key** (#542). Its
