@@ -94,7 +94,7 @@ RULES: tuple[Rule, ...] = (
         r"(\| `E2E_HEALER_NVIDIA_MODEL`\s*\| `)([^`]+)(`)",
         (*_READMES, "docs-site/docs/reference/configuration.mdx"),
     ),
-    _rule("env example", "model", r"(^E2E_HEALER_NVIDIA_MODEL=)(\S+)()", (".env.example",)),
+    _rule("env example", "model", r"(^#[ \t]+E2E_HEALER_NVIDIA_MODEL=)(\S+)()", (".env.example",)),
     _rule(
         "provider matrix",
         "model",
