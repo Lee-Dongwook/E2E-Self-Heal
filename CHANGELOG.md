@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
 ### Added
 - **Two scenario pairs where a repair can pass on the wrong element.** In
   `checkout-remove-named-item-regression` the row the test names has lost its remove button, and
@@ -18,6 +20,20 @@ All notable changes to this project are documented here. The format is based on
   `https://api.nodecode.ai/v1` with `nodecode-cyber-v1`. Structured calls send a strict
   `json_schema` response format, as for OrcaRouter; the contributor reports Nodecode accepts
   it, but the maintainers have not run it. The default NVIDIA setup is unchanged.
+- **Hopscotch is an optional LLM provider** (#529, contributed by @robpalumbowow).
+  `E2E_HEALER_LLM_PROVIDER=hopscotch` with `HOPSCOTCH_API_KEY` (or the generic
+  `E2E_HEALER_LLM_*` settings) calls Hopscotch's OpenAI-compatible router, by default
+  `https://api.hopscotchlabs.ai/v1` with `z-ai/glm-5.3`; `HOPSCOTCH_BASE_URL` and
+  `HOPSCOTCH_MODEL` override them. Structured calls send a strict `json_schema` response format,
+  as for Nodecode; the maintainers have not run this provider. The default NVIDIA setup is
+  unchanged.
+- **TrustedRouter is an optional LLM provider** (#534, contributed by @jperla).
+  `E2E_HEALER_LLM_PROVIDER=trustedrouter` with `TRUSTEDROUTER_API_KEY` (or the generic
+  `E2E_HEALER_LLM_*` settings) calls TrustedRouter's OpenAI-compatible router, by default
+  `https://api.trustedrouter.com/v1` with `deepseek/deepseek-v4-flash`; `TRUSTEDROUTER_BASE_URL`
+  and `TRUSTEDROUTER_MODEL` override them. Structured calls send a strict `json_schema` response
+  format, as for Nodecode; the maintainers have not run this provider. The default NVIDIA setup
+  is unchanged.
 - **`e2e-healer architecture-benchmark` compares the repair graph with a one-shot baseline**
   (#376). The baseline makes one model proposal from the Diagnoser's evidence and checks it with
   one test run, under the graph's guardrails (architecture boundary, patch scope gates, AST lock)
@@ -862,7 +878,8 @@ Preview release. Everything below is shipped and tested; the surfaces added here
 - LLM provider migrated from OpenAI to NVIDIA NIM (`openai/gpt-oss-120b`) via the
   OpenAI-compatible endpoint; Structured Outputs guardrail retained.
 
-[Unreleased]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Lee-Dongwook/E2E-Self-Heal/compare/v0.6.0...v0.6.1
