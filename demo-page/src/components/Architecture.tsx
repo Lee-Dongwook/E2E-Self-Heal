@@ -4,7 +4,7 @@ import { CodeBlock, Pane, Prov } from "./ui";
 // From README "Usage (CI / GitHub Action)".
 const WORKFLOW = `- name: E2E self-heal
   id: heal
-  uses: Lee-Dongwook/E2E-Self-Heal@v0.7.0
+  uses: Lee-Dongwook/E2E-Self-Heal@v0.8.0
   with:
     test-path: tests/example.spec.ts
     nvidia-api-key: \${{ secrets.NVIDIA_API_KEY }}
